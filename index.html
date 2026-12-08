@@ -585,7 +585,11 @@ function progMigrate(){if(!PROG||!cardsReady||!PROG.order||settings.progV===PROG
   settings.day=d;settings.progV=PROG.order;saveSettings();if(!first)toast('Programme réorganisé par fréquence : tes mots déjà appris sont conservés, reprise au jour '+d);
   if(!$('#vHome').hidden)renderHome();else if(!$('#vProg').hidden)openProg(settings.day)}
 fetch('program.json').then(r=>r.json()).then(j=>{PROG0=JSON.stringify(j);PROG=j;applyPin();progMigrate();migr2();migr3();const r=readResume();
-  if(r&&r.v==='prog'&&$('#ie').hidden&&$('#nm').hidden){openProg(r.d,r.tid);if(r.ws){const tm=PROG.terms.find(x=>x.id===r.tid);if(tm)openWeb(tm)}}
+  if(r&&r.v==='day'&&r.ws){let n=0;const iv=setInterval(()=>{n++;const R=settings.run;
+    const ok=R&&R.d===r.d&&R.q&&R.q.length&&R.q.every(x=>pOf(x));
+    if(ok&&$('#ie').hidden&&$('#nm').hidden&&$('#vHome').hidden===false){clearInterval(iv);learnDay(r.d);const tm=PROG.terms.find(x=>x.id===r.tid);if(tm&&rv){ret={v:'rev',tid:tm.id};openWeb(tm)}}
+    else if(n>40){clearInterval(iv);renderHome()}},300)}
+  else if(r&&r.v==='prog'&&$('#ie').hidden&&$('#nm').hidden){openProg(r.d,r.tid);if(r.ws){const tm=PROG.terms.find(x=>x.id===r.tid);if(tm)openWeb(tm)}}
   else if(!$('#vHome').hidden)renderHome()}).catch(()=>{});
 function show(id){for(const v of ['vHome','vProg','vCat','vVoc','vReview','vDesc','vDash','vFree','vRev','vCours','vGal'])$('#'+v).hidden=v!==id;window.scrollTo(0,0);stagger($('#'+id));const nv={vHome:'home',vProg:'prog',vVoc:'voc',vCat:'voc',vDash:'dash',vRev:'sess',vCours:'prog',vGal:'gal',vFree:'sess',vReview:(rv&&rv.o&&rv.o.learn)?'prog':'sess',vDesc:'sess'}[id];document.querySelectorAll('.nav [data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===nv));document.body.classList.toggle('focus',id==='vReview'||id==='vDesc')}
 function overlay(id){$('#ie').hidden=id!=='ie';$('#nm').hidden=id!=='nm';document.body.style.overflow=id?'hidden':''}
@@ -1480,7 +1484,7 @@ function famCards(t){
 function openWeb(t){
   pendTerm=t;store.set('pendId',t.id);
   {const fc=PROG?famCards(t):[],par=t.parent&&PROG.terms.find(x=>x.id===t.parent);
-   $('#famBox').innerHTML=fc.length?`<div class="lhead"><b>Placer sur une image de la même famille</b></div><p class="muted" style="margin:0 0 8px;font-size:14px">${par?'Images où figure déjà « '+esc(par.fr)+' » ou ses sous-termes.':'Images où figurent déjà ses sous-termes.'} Ajoute « ${esc(t.fr)} » dans une nouvelle couleur.</p><div class="lg">${fc.map(c=>`<div class="lgi" data-act="famUse" data-id="${esc(c.id)}" role="button" tabindex="0"><img alt="" src="${esc(imgSrc(c))}"></div>`).join('')}</div>`:''}ret={v:'prog',d:progDay,tid:t.id};$('#wsWeb').hidden=false;$('#wsK').textContent='Choisir une image';renderLib();
+   $('#famBox').innerHTML=fc.length?`<div class="lhead"><b>Placer sur une image de la même famille</b></div><p class="muted" style="margin:0 0 8px;font-size:14px">${par?'Images où figure déjà « '+esc(par.fr)+' » ou ses sous-termes.':'Images où figurent déjà ses sous-termes.'} Ajoute « ${esc(t.fr)} » dans une nouvelle couleur.</p><div class="lg">${fc.map(c=>`<div class="lgi" data-act="famUse" data-id="${esc(c.id)}" role="button" tabindex="0"><img alt="" src="${esc(imgSrc(c))}"></div>`).join('')}</div>`:''}const inRv=ret&&ret.v==='rev';if(!inRv)ret={v:'prog',d:progDay,tid:t.id};$('#wsWeb').hidden=false;$('#wsK').textContent='Choisir une image';renderLib();
   $('#wsT').textContent=t.en;$('#wsF').textContent=t.fr;
   const q=s=>encodeURIComponent(s),en=t.en+' architecture',fr=t.fr+' architecture';
   let L=[['Wikimedia Commons','images libres',`https://commons.wikimedia.org/w/index.php?search=${q(t.en)}&title=Special:MediaSearch&type=image`],
@@ -1492,11 +1496,20 @@ function openWeb(t){
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   $('#bwC').parentElement.hidden=!ios;
   const ch=ios&&(settings.browser||'chrome')==='chrome';$('#bwC').setAttribute('aria-pressed',String(ch));$('#bwS').setAttribute('aria-pressed',String(!ch));
-  $('#wsL').innerHTML=L.map(([n,d,u])=>`<a href="${esc(ch?u.replace(/^https:\/\//,'googlechromes://'):u)}" target="_blank" rel="noopener">${esc(n)} <small>${esc(d)} ${ch?'· Chrome':''} ↗</small></a>`).join('');
-  saveResume({v:'prog',d:progDay,tid:t.id,ws:1});
+  $('#wsL').innerHTML=L.map(([n,d,u])=>`<a href="${esc(u)}" data-u="${esc(u)}" data-ch="${ch?1:''}" target="_blank" rel="noopener">${esc(n)} <small>${esc(d)} ${ch?'· Chrome':''} ↗</small></a>`).join('');
+  saveResume(inRv&&rv&&rv.o?{v:'day',d:rv.o.day,tid:t.id,ws:1}:inRv?{v:'x'}:{v:'prog',d:progDay,tid:t.id,ws:1});
   $('#pbW .pce').textContent='';
   $('#ws').hidden=false;document.body.style.overflow='hidden';
 }
+$('#wsL').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;const u=a.dataset.u;
+  const sa=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  if(!a.dataset.ch){if(sa){e.preventDefault();const w=window.open(u,'_blank');if(!w)location.href=u}return}
+  e.preventDefault();const cu=u.replace(/^https:\/\//,'googlechromes://');let gone=false;
+  const vis=()=>{if(document.hidden)gone=true};document.addEventListener('visibilitychange',vis);window.addEventListener('blur',vis);
+  try{if(sa)location.href=cu;else{const w=window.open(cu,'_blank');if(!w)location.href=cu}}catch(err){}
+  setTimeout(()=>{document.removeEventListener('visibilitychange',vis);window.removeEventListener('blur',vis);
+    if(!gone&&!document.hidden){toast('Chrome ne s’ouvre pas : ouverture dans Safari');const w=window.open(u,'_blank');if(!w)location.href=u}},1500);
+});
 function closeWeb(){$('#ws').hidden=true;document.body.style.overflow='';const r=readResume();if(r&&r.ws){r.ws=0;saveResume(r)}}
 function saveResume(o){o.at=Date.now();store.set('resume',JSON.stringify(o))}
 function readResume(){try{const r=JSON.parse(store.get('resume','null'));return r&&Date.now()-r.at<12*3600e3?r:null}catch(e){return null}}
