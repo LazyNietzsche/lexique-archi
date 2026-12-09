@@ -224,18 +224,12 @@ details.help ol{padding-left:20px;color:var(--mute);font-size:14px}
   </div>
   </div>
   <details class="help" id="bkd"><summary>Sauvegarde de tes données</summary>
-    <p class="muted">Tes cartes et tes images sont enregistrées en ligne sur ton compte Claude, et les mises à jour de l'app n'y touchent pas. Pour être sûr de ne jamais tout perdre, télécharge aussi régulièrement une sauvegarde complète (cartes, images, progression) et garde-la dans Fichiers ou iCloud.</p>
+    
     <div class="row"><button class="btn pri" data-act="bkSave">Télécharger une sauvegarde</button><button class="btn" data-act="bkLoad">Restaurer une sauvegarde</button></div>
     <p class="muted" id="bkInfo"></p>
     <input type="file" id="bkIn" accept=".json,application/json" hidden>
   </details>
-  <details class="help"><summary>Icône « A » sur l'écran d'accueil de l'iPhone</summary>
-    <ol>
-      <li>Enregistre le fichier Lexique-archi.mobileconfig dans Fichiers, puis touche-le.</li>
-      <li>Dans Réglages, touche « Profil téléchargé », puis Installer.</li>
-      <li>L'icône ouvre toujours la dernière version de l'app ; connecte-toi une fois à Claude dans Safari.</li>
-    </ol>
-  </details>
+  
 </section>
 
 <section id="vCours" hidden>
@@ -381,12 +375,11 @@ details.help ol{padding-left:20px;color:var(--mute);font-size:14px}
     <div class="lg" id="lg"></div>
     <div id="wsWeb"><div class="lhead"><b>Chercher sur le web</b><span class="row" style="gap:6px"><span class="muted" style="font-size:13px">Ouvrir dans</span><button class="chipt" data-act="brw" data-b="chrome" id="bwC">Chrome</button><button class="chipt" data-act="brw" data-b="safari" id="bwS">Safari</button></span></div>
     <div class="wl" id="wsL"></div>
-    <ol class="steps"><li>Ouvre une recherche. Sur chaque image qui te plaît : appui long, puis « Ajouter à Photos ».</li><li>Reviens ici, touche « + Importer des photos » et sélectionne-les toutes d’un coup : elles arrivent dans ta photothèque, prêtes à choisir.</li><li>Ou : appui long sur l’image, « Copier », puis maintiens le bouton blanc et « Coller ».</li></ol>
+    
     <div class="pbtn" id="pbW"><span class="pl">Maintenir ici, puis « Coller »</span><div class="pce" contenteditable="true" inputmode="none" autocorrect="off" spellcheck="false" aria-label="Coller une image"></div></div>
     </div>
     <div class="row" style="margin:10px 0"><button class="btn" data-act="wsPhotos" style="flex:1">Une seule photo depuis Photos</button><button class="btn" data-act="wsClose">Fermer</button></div>
     <input type="file" id="libIn" accept="image/*" multiple hidden>
-    <p class="muted" style="font-size:13px">Wikimedia Commons propose des images libres de droits. Les autres sources sont à garder pour ton usage personnel.</p>
   </div>
 </div>
 
@@ -402,7 +395,7 @@ details.help ol{padding-left:20px;color:var(--mute);font-size:14px}
     </div>
     <div id="qsGen" hidden><div id="qsGenL"></div>
       <div class="row" style="margin-top:12px"><button class="btn pri" data-act="qAddSel" id="qAddB">Ajouter la sélection</button><button class="btn" data-act="qClose">Fermer</button></div>
-      <p class="muted" style="font-size:13px">Questions et réponses proposées par Claude : relis-les et corrige-les si besoin (touche une question après l’ajout pour la modifier).</p></div>
+</div>
   </div>
 </div>
 <style>
@@ -458,7 +451,13 @@ const LDB={p:null,open(){return this.p||(this.p=new Promise(r=>{try{const q=inde
 function localDel(id){LDB.del('cards',id);if(col&&navigator.onLine){delete outbox[id];LDB.del('outbox',id)}else{outbox[id]='del';LDB.put('outbox',id,'del')}}
 function flushOutbox(){if(!col||!navigator.onLine)return;for(const id of Object.keys(outbox)){if(outbox[id]==='del'){col.doc(id).delete().then(()=>{delete outbox[id];LDB.del('outbox',id)}).catch(()=>{})}else if(cards[id]){pend[id]=clean(cards[id]);if(!busy[id])run(id)}else{delete outbox[id];LDB.del('outbox',id)}}
   col.doc('settings').set(Object.assign({type:'settings'},settings)).catch(()=>{})}
-let imgCaching=false;async function cacheImgs(){if(imgCaching)return;imgCaching=true;for(const c of Object.values(cards)){if(!c.img||imgURL[c.img])continue;try{const r=await fetch('/_blob/'+c.img);if(!r.ok)continue;const b=await r.blob();await LDB.put('imgs',c.img,b);imgURL[c.img]=URL.createObjectURL(b)}catch(e){break}}imgCaching=false}
+async function loadImg(id){if(!id||imgURL[id])return true;for(let k=0;k<3;k++){try{const r=await fetch('/_blob/'+id,{cache:k?'reload':'default'});if(r.ok){const b=await r.blob();if(b.size){LDB.put('imgs',id,b);imgURL[id]=URL.createObjectURL(b);return true}}}catch(e){}await new Promise(z=>setTimeout(z,700*(k+1)))}return false}
+let imgCaching=false;async function cacheImgs(){if(imgCaching)return;imgCaching=true;let fail=0;for(const c of Object.values(cards)){if(!c.img||imgURL[c.img])continue;if(!(await loadImg(c.img))&&++fail>4)break}imgCaching=false}
+function preloadQ(q){const ids=[...new Set((q||[]).map(x=>cards[x.cid]&&cards[x.cid].img).filter(Boolean))];return Promise.all(ids.map(loadImg))}
+document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG')return;const n=+(im.dataset.retry||0);if(n>=3)return;im.dataset.retry=n+1;
+  const m=(im.getAttribute('src')||'').match(/\/_blob\/([^?#]+)/),id=m?m[1]:Object.keys(imgURL).find(k=>imgURL[k]===im.getAttribute('src'));
+  if(id&&imgURL[id]&&im.getAttribute('src')===imgURL[id]){try{URL.revokeObjectURL(imgURL[id])}catch(_){}delete imgURL[id]}
+  setTimeout(async()=>{if(id&&await loadImg(id))im.src=imgURL[id];else if(m)im.src='/_blob/'+id+'?r='+Date.now()},600*(n+1))},true);
 async function localBoot(){const [lc,ob,im]=await Promise.all([LDB.all('cards'),LDB.all('outbox'),LDB.all('imgs')]);
   if(ob)outbox=ob;if(im)for(const k in im){try{imgURL[k]=URL.createObjectURL(im[k])}catch(e){}}
   if(lc&&Object.keys(lc).length&&!col){for(const id in lc)if(!cards[id])cards[id]=lc[id];refreshAll()}}
@@ -546,11 +545,11 @@ function pOf(r){const c=cards[r.cid];return c&&(c.points||[]).find(x=>x.id===r.p
 function runSave(){if(!rv||!rv.o||!rv.o.day)return;settings.run={d:rv.o.day,o:rv.o,q:rv.q,i:rv.i};saveSettings()}
 function learnDay(d){if(!PROG)return;d=d||settings.day;
   const r=settings.run;
-  if(r&&r.d===d&&r.o&&r.o.phase!=='end'){rv={q:r.q,i:r.i,total:r.q.length,ok:0,done:r.i,up:0,o:r.o,t0:Date.now()};show('vReview');nextItem();return}
+  if(r&&r.d===d&&r.o&&r.o.phase!=='end'){rv={q:r.q,i:r.i,total:r.q.length,ok:0,done:r.i,up:0,o:r.o,t0:Date.now()};show('vReview');preloadQ(r.q);nextItem();return}
   const ts=PROG.terms.filter(t=>t.d===d);for(const tm of ts)if(!termCard(tm.id))textCard(tm);
   const refs=ts.map(t=>refOf(t.id)).filter(Boolean),fresh=refs.filter(x=>{const p=pOf(x);return p&&!p.seen});
   rv={q:fresh,i:0,total:fresh.length,ok:0,done:0,up:0,o:{day:d,phase:'new',newIds:(fresh.length?fresh:refs).map(x=>x.pid),allIds:refs},t0:Date.now()};
-  show('vReview');if(!fresh.length){nextPhase();return}runSave();nextItem()}
+  show('vReview');if(!fresh.length){nextPhase();return}runSave();preloadQ(rv.q);nextItem()}
 function nextPhase(){const o=rv.o,now=Date.now();let q=[];
   if(o.phase==='new'){o.phase='test';o.rq=[];q=o.allIds.filter(x=>o.newIds.includes(x.pid)&&(p=>p&&p.seen&&!p.su)(pOf(x)))}
   else if(o.phase==='test'){o.phase='rev';o.rq=[];const own=new Set(o.allIds.map(x=>x.pid));
@@ -559,7 +558,7 @@ function nextPhase(){const o=rv.o,now=Date.now();let q=[];
     const sus=pool.filter(x=>x.p.su&&(x.p.due||0)<=now);
     q=vus.concat(sus).slice(0,10).map(x=>({cid:x.c.id,pid:x.p.id}))}
   else{endDay();return}
-  rv.q=q;rv.i=0;rv.total=q.length;rv.done=0;runSave();if(!q.length){nextPhase();return}nextItem()}
+  rv.q=q;rv.i=0;rv.total=q.length;rv.done=0;runSave();if(!q.length){nextPhase();return}preloadQ(q);nextItem()}
 function endDay(){const o=rv.o,d=o.day;o.phase='end';settings.run=null;
   if(dayState(d).done&&d>=settings.day)settings.day=firstOpenDay();saveSettings();
   $('#prog').style.width='100%';['#rMeta','#rAsk','#rMode'].forEach(x=>$(x).textContent='');$('#rStage').innerHTML='';$('#rStage').hidden=true;$('#rForm').innerHTML='';
@@ -961,7 +960,7 @@ function opts(){
   else{const t=pendOf(ie.c);
     if(ie.tool!=='pan'){const g=ie.c.points.find(q=>!isSolo(q)&&pcol(ie.c,q)===ie.col),gn=g?(g.en||g.fr||'déjà utilisée'):'nouvel élément';
       h=`<span style="color:var(--ink);font-weight:600">Couleur : ${CNAME[ie.col]||''} · ${esc(gn)}</span>`+PAL.map((col,i)=>`<button class="chip" style="background:${col}" data-act="acol" data-c="${i}" aria-label="${CNAME[col]}" aria-pressed="${ie.col===col}"></button>`).join('')+`<button class="btn" data-act="anew">Nouvelle couleur</button>`}
-    h+=(t?`<span style="color:var(--ink);font-weight:600">À placer : ${esc(t.en)} · ${esc(t.fr)}</span>`:'')+`<span>${HINTS[ie.tool]} Même couleur = même élément.</span>`}
+    h+=(t?`<span style="color:var(--ink);font-weight:600">À placer : ${esc(t.en)} · ${esc(t.fr)}</span>`:'')}
   o.innerHTML=h;
   $('#lyBtn').lastChild.textContent=`Calques (${ie.c.points.length})`;
 }
@@ -1147,7 +1146,7 @@ Réponds uniquement avec ce JSON : {"term":"...","synonyms":["..."],"note":"..."
   try{
     const r=await sample(prompt,{modelTier:'default'}),m=(r.text||'').match(/\{[\s\S]*\}/),j=JSON.parse(m[0]);if(!j.term)throw 0;
     const syn=(j.synonyms||[]).filter(Boolean),d=document.createElement('div');d.className='sug';
-    d.innerHTML='<b></b><div class="s"></div><div class="nt"></div><p class="muted" style="margin:6px 0">Suggestion à vérifier dans une source (TLFi, Pérouse de Montclos, Getty AAT…).</p><button class="btn" type="button">Utiliser</button>';
+    d.innerHTML='<b></b><div class="s"></div><div class="nt"></div><button class="btn" type="button">Utiliser</button>';
     d.querySelector('b').textContent=j.term;d.querySelector('.s').textContent=syn.length?'Autres : '+syn.join(', '):'';d.querySelector('.nt').textContent=j.note||'';
     d.querySelector('button').onclick=()=>{p[target]=j.term;p[target+'S']=[String(p[target+'S']||'').trim(),...syn].filter(Boolean).join(', ');blk.querySelector(`[data-k="${target}"]`).value=p[target];blk.querySelector(`[data-k="${target}S"]`).value=p[target+'S'];box.innerHTML='';syncGroup(cur,p);saveSoon(cur)};
     box.innerHTML='';box.appendChild(d);
@@ -1197,7 +1196,9 @@ function lvlOf(b){b=b||0;return b>=5?3:b>=3?2:b>=1?1:0}
 const LVN=['Nouveau','En cours','Acquis','Maîtrisé'];
 function lvlHtml(b,up){const l=lvlOf(b);return `<span class="lvl${up?' up':''}"><i>${[0,1,2,3].map(k=>`<s class="${k<=l&&b?'on':''}"></s>`).join('')}</i>${up?'Niveau supérieur : ':''}${LVN[l]}</span>`}
 function ringSvg(v,max,label){const r=46,C=2*Math.PI*r,p=Math.min(1,max?v/max:0);return `<svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="${r}" fill="none" stroke="#2c2f36" stroke-width="10"/><circle class="rp" style="--c:${C};--o:${C*(1-p)}" cx="56" cy="56" r="${r}" fill="none" stroke="${p>=1?'#32d74b':'#ff453a'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/></svg><div class="rv"><b><span class="cu" data-v="${v}">${v}</span><em>/${max}</em></b><small>${label}</small></div>`}
-function renderToday(pts){const L=logDay(),g=settings.goalR||30,gn=settings.goalN??10;$('#ring').innerHTML=ringSvg(L.n,gn,'');$('#hm').classList.toggle('ok',L.n>=gn);{const rr=L.rv||0;$('#hRev').innerHTML=`<b>${rr}<em>/10</em></b><span>révisions</span>`;$('#hRev').classList.toggle('ok',rr>=10)}$('#tdHelp').textContent=`D’abord le cours du jour (10 nouveaux mots), puis la révision des mots déjà vus. Objectif : ${g} réponses en révision. La série compte les jours d’affilée avec au moins une réponse.`;$('#kStreak').textContent=streak();
+function dayStart(){const d=new Date();d.setHours(0,0,0,0);return d.getTime()}
+function todayCounts(){const t0=dayStart();let n=0,r=0;for(const c of Object.values(cards))for(const p of c.points||[]){if((p.seenAt||0)>=t0)n++;if((p.revAt||0)>=t0)r++}const L=logDay();return{n:Math.max(n,L.n||0),r:Math.max(r,L.rv||0)}}
+function renderToday(pts){const L=Object.assign({},logDay()),TC=todayCounts();L.n=TC.n;L.rv=TC.r;const g=settings.goalR||30,gn=settings.goalN??10;$('#ring').innerHTML=ringSvg(L.n,gn,'');$('#hm').classList.toggle('ok',L.n>=gn);{const rr=L.rv||0;$('#hRev').innerHTML=`<b>${rr}<em>/10</em></b><span>révisions</span>`;$('#hRev').classList.toggle('ok',rr>=10)}$('#tdHelp').textContent=`D’abord le cours du jour (10 nouveaux mots), puis la révision des mots déjà vus. Objectif : ${g} réponses en révision. La série compte les jours d’affilée avec au moins une réponse.`;$('#kStreak').textContent=streak();
   const due=pts.filter(x=>(x.p.seen||x.p.box)&&(x.p.due||0)<=Date.now()).length;$('#dueN').textContent=due;
   if(PROG){const st=dayState(settings.day);$('#kNew').innerHTML=`${st.seen}<em style="font-style:normal;font-size:.55em;color:var(--mute)">/${st.n}</em>`;$('#kNewL').textContent='mots du jour '+settings.day;
     $('#goBtn').dataset.d=settings.day;$('#goBtn').textContent=st.done?'Jour '+settings.day+' terminé':st.seen?'Continuer le jour '+settings.day:'Commencer le jour '+settings.day;}
@@ -1223,7 +1224,7 @@ function keepVisible(){const el=document.activeElement;if(!el||!el.closest('#rFo
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(!$('#vReview').hidden){fitRev();if(innerWidth<900)keepVisible()}});
 window.addEventListener('resize',fitRev);
 $('#rForm').addEventListener('focusin',()=>{if(innerWidth<900)setTimeout(()=>{fitRev();keepVisible()},320)});
-function openLb(){const it=rv&&item();if(!it||!it.c||it.c.kind==='text')return;const d=document.createElement('div');d.id='lb';d.innerHTML='<div class="stage" id="lbS"></div><p>Touche pour fermer</p>';document.body.appendChild(d);
+function openLb(){const it=rv&&item();if(!it||!it.c||it.c.kind==='text')return;const d=document.createElement('div');d.id='lb';d.innerHTML='<div class="stage" id="lbS"></div>';document.body.appendChild(d);
   const el=$('#lbS'),c=it.c,p=it.p;stageView(el,c,(sw,v)=>rv.checked?c.points.filter(q=>members(c,p).includes(q)).map(q=>shape(c,q,pcol(c,q),sw,0,false)).join(''):spotlight(c,p,sw,v));
   const ar=parseFloat(el.style.aspectRatio)||1;el.style.width=`min(100%, calc((100svh - 70px) * ${ar}))`;d.addEventListener('click',()=>d.remove())}
 $('#rStage').addEventListener('click',openLb);
@@ -1235,7 +1236,7 @@ function nextItem(){
   while(rv.i<rv.q.length&&!item().p)rv.i++;
   if(rv.i>=rv.q.length){if(rv.o&&rv.o.day){nextPhase();return}endReview();return}
   if(rv.o&&rv.o.day)runSave();
-  const {c,p}=item();rv.checked=false;rv.mode='std';rv.t0=Date.now();fitRev();
+  const {c,p}=item();rv.checked=false;rv.mode='std';rv.given='';rv.t0=Date.now();fitRev();
   $('#prog').style.width=(rv.done/rv.total*100)+'%';
   $('#rStage').style.display='';
   $('#rMeta').textContent=`${Math.min(rv.done+1,rv.total)} / ${rv.total}${c.deck?' · '+c.deck:''}`;
@@ -1243,9 +1244,9 @@ function nextItem(){
   /* découverte d'un mot nouveau : réception avant la production */
   const dayNew=rv.o&&rv.o.day&&rv.o.phase==='new';
   if(dayNew||(!(rv.o&&rv.o.day)&&!p.seen&&!p.box&&p.kind!=='qa'&&!(rv.o&&rv.o.act==='cloze'))){
-    rv.mode='disc';$('#rMode').innerHTML='<span class="vio">Mot nouveau du jour</span>';const tx=c.kind==='text'||p.kind==='text';$('#rStage').hidden=tx;
+    rv.mode='disc';$('#rMode').innerHTML='<span class="vio">Nouveau mot</span>';const tx=c.kind==='text'||p.kind==='text';$('#rStage').hidden=tx;
     if(!tx)stageView($('#rStage'),c,(sw,v)=>spotlight(c,p,sw,v));$('#rAsk').textContent='';
-    $('#rForm').innerHTML=`<div class="disc${dayNew?' vio':''}"><div class="w">${esc(p.en||'')}${spk(p.en,'en')}</div><div class="f">${esc(p.fr||'')}${spk(p.fr,'fr')}</div>${p.enS||p.frS?`<div class="s">${esc([p.enS,p.frS].filter(Boolean).join(' · '))}</div>`:''}${p.def?`<p>${esc(p.def)}</p>`:''}${imgBtn(c,p)?'<p class="muted" style="font-size:13px">Ce mot n’a pas encore d’image : une photo t’aidera à le retenir.</p>':''}</div>`;
+    $('#rForm').innerHTML=`<div class="disc${dayNew?' vio':''}"><div class="w">${esc(p.en||'')}${spk(p.en,'en')}</div><div class="f">${esc(p.fr||'')}${spk(p.fr,'fr')}</div>${p.enS||p.frS?`<div class="s">${esc([p.enS,p.frS].filter(Boolean).join(' · '))}</div>`:''}${p.def?`<p>${esc(p.def)}</p>`:''}</div>`;
     $('#rFb').innerHTML='';$('#rBtns').innerHTML='<button class="btn pri" data-act="discOk" id="nextB">Je retiens · suivant</button><button class="btn su" data-act="discKnown">Su · je le connais</button>'+imgBtn(c,p)+'<button class="btn" data-act="home">Quitter</button>';
     $('#nextB').focus({preventScroll:true});return}
   const cz=rv.o&&rv.o.act==='cloze'?!!p.ex:(p.ex&&(p.box||0)>=2&&p.kind!=='qa'&&Math.random()<(settings.cloze??0.15));
@@ -1261,10 +1262,12 @@ function nextItem(){
   }
   const tx=c.kind==='text'||p.kind==='text';let fl;
   $('#rStage').hidden=tx;if(!tx)stageView($('#rStage'),c,(sw,v)=>spotlight(c,p,sw,v));
-  if(p.en&&p.fr){$('#rAsk').innerHTML=`<span class="lgl">Anglais :</span> ${esc(p.en)}`;fl=['fr']}
-  else if(p.fr){$('#rAsk').innerHTML=`<span class="lgl">Français :</span> ${esc(p.fr)}`;fl=['en']}
+  const dHtml=p.def?`<div class="qdef">${esc(p.def)}</div>`:'';
+  if(p.en&&p.fr&&p.su){$('#rAsk').innerHTML=dHtml||'Traduction complète';fl=['en','fr'];rv.given=''}
+  else if(p.en&&p.fr){const g=Math.random()<.5?'en':'fr';rv.given=g;$('#rAsk').innerHTML=`<span class="lgl">${LBL[g]} :</span> ${esc(p[g])}${spk(p[g],g)}${dHtml}`;fl=[g==='en'?'fr':'en']}
+  else if(p.fr){$('#rAsk').innerHTML=`<span class="lgl">Français :</span> ${esc(p.fr)}${dHtml}`;fl=['en'];rv.given='fr'}
   else{$('#rAsk').textContent=p.q||'Qu’est-ce que c’est ?';fl=fields(p)}
-  if(rv.o&&rv.o.day)$('#rMode').innerHTML=rv.o.phase==='test'?'<span class="vio">Test des mots nouveaux du jour</span>':'Révision du jour';
+  if(rv.o&&rv.o.day)$('#rMode').innerHTML=rv.o.phase==='test'?'<span class="vio">Révision des mots du jour</span>':'Révision · anciens mots';
   $('#rForm').innerHTML=fl.map(k=>`<label for="r_${k}">${LBL[k]}</label><input type="text" id="r_${k}" data-k="${k}" ${inAttrs} enterkeyhint="done">`).join('');
   $('#rFb').innerHTML='';$('#rBtns').innerHTML='<button class="btn pri" data-act="check">Vérifier</button><button class="btn" data-act="reveal">Je ne sais pas</button><button class="btn" data-act="home">Quitter</button>';
   const f=$('#rForm input');if(f)f.focus({preventScroll:true});
@@ -1274,13 +1277,13 @@ function check(giveUp){
   rv.checked=true;fitRev();const {c,p}=item(),res=[];
   document.querySelectorAll('#rForm input').forEach(inp=>{const k=inp.dataset.k,v=giveUp?'ko':judge(inp.value,p[k],p[k+'S']);res.push([k,v]);inp.classList.add(v==='ko'?'ko':'ok');inp.readOnly=true});
   const good=res.every(r=>r[1]!=='ko');rv.prev={box:p.box||0,due:p.due||0};const isNew=!p.seen;p.seen=1;
-  const ph=rv.o&&rv.o.day?rv.o.phase:'';rv.prev.streak=p.streak;rv.prev.su=p.su;grade(p,good);if(!good)p.lapse=(p.lapse||0)+1;persist(c);logAns(good,isNew,false,ph!=='test');if(ph){const o=rv.o;o[ph+'N']=(o[ph+'N']||0)+1;if(good)o[ph+'Ok']=(o[ph+'Ok']||0)+1}if(good){rv.ok++;if(lvlOf(p.box)>lvlOf(rv.prev.box))rv.up++}else if(!(rv.o&&rv.o.day)||!(rv.o.rq=rv.o.rq||[]).includes(p.id)){if(rv.o&&rv.o.day)rv.o.rq.push(p.id);rv.q.splice(Math.min(rv.i+4,rv.q.length),0,{cid:c.id,pid:p.id});rv.total++}
+  const ph=rv.o&&rv.o.day?rv.o.phase:'';rv.prev.streak=p.streak;rv.prev.su=p.su;grade(p,good);if(!good)p.lapse=(p.lapse||0)+1;if(ph!=='test'&&!isNew)p.revAt=Date.now();persist(c);logAns(good,false,false,ph!=='test'&&!isNew);if(ph){const o=rv.o;o[ph+'N']=(o[ph+'N']||0)+1;if(good)o[ph+'Ok']=(o[ph+'Ok']||0)+1}if(good){rv.ok++;if(lvlOf(p.box)>lvlOf(rv.prev.box))rv.up++}else if(!(rv.o&&rv.o.day)||!(rv.o.rq=rv.o.rq||[]).includes(p.id)){if(rv.o&&rv.o.day)rv.o.rq.push(p.id);rv.q.splice(Math.min(rv.i+4,rv.q.length),0,{cid:c.id,pid:p.id});rv.total++}
   const fb=$('#rFb');fb.innerHTML='';
   for(const [k,v] of res){const d=document.createElement('div');d.className=v==='ko'?'x':'y';d.innerHTML=esc((v==='ko'?'✗ ':'✓ ')+LBL[k]+' : '+p[k]+(v==='near'?' (attention à l’orthographe)':''))+spk(p[k],k);fb.appendChild(d)}
   if(rv.mode==='cloze'){const k=$('#langF').value==='fr'?'fr':'en',d=document.createElement('div');d.className='def';d.textContent=p.ex[k].replace('___',p[k]);fb.appendChild(d)}
-  if(p.en&&res.length===1&&res[0][0]==='fr'){const d=document.createElement('div');d.className='def';d.innerHTML='Anglais : '+esc(p.en)+spk(p.en,'en');fb.insertBefore(d,fb.firstChild)}
+  if(res.length===1&&rv.given&&p[rv.given]){const g=rv.given,d=document.createElement('div');d.className='def';d.innerHTML=LBL[g]+' : '+esc(p[g])+spk(p[g],g);fb.insertBefore(d,fb.firstChild)}
   {const d=document.createElement('div');d.className='def';d.innerHTML=stateHtml(p,good);fb.appendChild(d)}
-  for(const t of [p.def,p.src?'Source : '+p.src:''].filter(Boolean)){const d=document.createElement('div');d.className='def';d.textContent=t;fb.appendChild(d)}
+  for(const t of [rv.mode==='std'?'':p.def,p.src&&!/Lexique archi/.test(p.src)?'Source : '+p.src:''].filter(Boolean)){const d=document.createElement('div');d.className='def';d.textContent=t;fb.appendChild(d)}
   let extra2='';const extra=(good||giveUp?'':'<button class="btn" data-act="override">En fait, j’avais bon</button>')+(sample?'<button class="btn" data-act="askQ">Poser une question</button>':'');
   extra2=imgBtn(c,p);
   $('#rBtns').innerHTML='<button class="btn pri" data-act="next" id="nextB">Suivant</button>'+(p.su?'':'<button class="btn su" data-act="markSu">Su · je le connais</button>')+extra2+extra+'<button class="btn" data-act="home">Quitter</button>';
@@ -1366,7 +1369,7 @@ function openDash(){
     $('#pSum').textContent=`Jour en cours : ${settings.day} / ${PROG.days.length} · ${dn} jour${dn>1?'s':''} terminé${dn>1?'s':''}`;
     $('#pLv').innerHTML=Object.entries(PROG.levels).map(([k,n])=>{const L2=st.filter(x=>String(x.lvl)===k),dd=L2.filter(x=>x.done).length;return L2.length?`<div class="mrow"><span>${esc(n)}</span><div class="mbar"><i style="width:${dd/L2.length*100}%;background:#32d74b"></i></div><span class="muted" style="text-align:right">${dd}/${L2.length}</span></div>`:''}).join('');
     $('#dGrid').innerHTML=st.map(x=>`<button data-act="pgo2" data-d="${x.d}" class="${x.done?'g':'n'}${x.d===settings.day?' cur':''}" title="Jour ${x.d} · ${esc(x.theme)} · ${x.seen}/${x.n} mots vus">${x.d}</button>`).join('');
-    $('#dgLeg').innerHTML='<span><i style="background:#32d74b"></i>Su</span><span><i style="background:var(--panel2);border:1px solid var(--line)"></i>À apprendre</span><span><i style="background:none;border:2px solid var(--acc)"></i>Jour en cours</span><span>Touche un jour pour l’apprendre</span>'}
+    $('#dgLeg').innerHTML='<span><i style="background:#32d74b"></i>Su</span><span><i style="background:var(--panel2);border:1px solid var(--line)"></i>À apprendre</span><span><i style="background:none;border:2px solid var(--acc)"></i>Jour en cours</span><span></span>'}
   $('#gN').value=settings.goalN??10;$('#gR').value=settings.goalR||30;$('#gC').value=String(settings.cloze??0.15);$('#gS').value=String(settings.selfEval??1);
   show('vDash');
 }
@@ -1475,7 +1478,7 @@ function useLib(id){if(!pendTerm)pendTerm=pendFromStore();store.set('pendId','')
   if(!l.used){l.used=true;if(col){const b=Object.assign({},l);delete b.id;col.doc(id).set(b).catch(()=>{})}}
   closeWeb();openIe(c);
 }
-function openLib(){pendTerm=null;ret=null;$('#wsK').textContent='Nouvelle carte';$('#wsT').textContent='Photothèque';$('#wsF').textContent='Touche une photo pour créer une carte.';$('#wsWeb').hidden=true;renderLib();$('#ws').hidden=false;document.body.style.overflow='hidden'}
+function openLib(){pendTerm=null;ret=null;$('#wsK').textContent='Nouvelle carte';$('#wsT').textContent='Photothèque';$('#wsF').textContent='';$('#wsWeb').hidden=true;renderLib();$('#ws').hidden=false;document.body.style.overflow='hidden'}
 $('#libIn').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)importLib(fs)});
 function famCards(t){
   const root=t.parent||t.id,ids=new Set([root,...PROG.terms.filter(x=>x.parent===root).map(x=>x.id)]);ids.delete(t.id);
@@ -1484,7 +1487,7 @@ function famCards(t){
 function openWeb(t){
   pendTerm=t;store.set('pendId',t.id);
   {const fc=PROG?famCards(t):[],par=t.parent&&PROG.terms.find(x=>x.id===t.parent);
-   $('#famBox').innerHTML=fc.length?`<div class="lhead"><b>Placer sur une image de la même famille</b></div><p class="muted" style="margin:0 0 8px;font-size:14px">${par?'Images où figure déjà « '+esc(par.fr)+' » ou ses sous-termes.':'Images où figurent déjà ses sous-termes.'} Ajoute « ${esc(t.fr)} » dans une nouvelle couleur.</p><div class="lg">${fc.map(c=>`<div class="lgi" data-act="famUse" data-id="${esc(c.id)}" role="button" tabindex="0"><img alt="" src="${esc(imgSrc(c))}"></div>`).join('')}</div>`:''}const inRv=ret&&ret.v==='rev';if(!inRv)ret={v:'prog',d:progDay,tid:t.id};$('#wsWeb').hidden=false;$('#wsK').textContent='Choisir une image';renderLib();
+   $('#famBox').innerHTML=fc.length?`<div class="lhead"><b>Placer sur une image de la même famille</b></div><div class="lg">${fc.map(c=>`<div class="lgi" data-act="famUse" data-id="${esc(c.id)}" role="button" tabindex="0"><img alt="" src="${esc(imgSrc(c))}"></div>`).join('')}</div>`:''}const inRv=ret&&ret.v==='rev';if(!inRv)ret={v:'prog',d:progDay,tid:t.id};$('#wsWeb').hidden=false;$('#wsK').textContent='Choisir une image';renderLib();
   $('#wsT').textContent=t.en;$('#wsF').textContent=t.fr;
   const q=s=>encodeURIComponent(s),en=t.en+' architecture',fr=t.fr+' architecture';
   let L=[['Wikimedia Commons','images libres',`https://commons.wikimedia.org/w/index.php?search=${q(t.en)}&title=Special:MediaSearch&type=image`],
@@ -1638,8 +1641,8 @@ document.addEventListener('click',e=>{
     case'rImg':{const {c,p}=item();if(!p||!p.termId)break;const tm=PROG.terms.find(x=>x.id===p.termId);if(!tm)break;if(!p.seen){p.seen=1;persist(c)}ret={v:'rev',tid:tm.id};openWeb(tm)}break;
     case'cpk':linkTerm(t.dataset.pid,t.dataset.tid);break;
     case'speak':e.preventDefault();speak(t.dataset.t,t.dataset.l);break;
-    case'discOk':{const {c,p}=item();const was=p.seen;p.seen=1;if(!was){p.box=0;p.due=Date.now()}persist(c);if(!was)logAns(true,true,true);if(!(rv.o&&rv.o.day)){rv.q.splice(Math.min(rv.i+3,rv.q.length),0,{cid:c.id,pid:p.id});rv.total++}rv.i++;rv.done++;nextItem()}break;
-    case'discKnown':{const {c,p}=item();const was=p.seen;markSu(p);persist(c);if(!was)logAns(true,true,true);rv.ok++;rv.i++;rv.done++;nextItem()}break;
+    case'discOk':{const {c,p}=item();const was=p.seen;p.seen=1;if(!p.seenAt)p.seenAt=Date.now();if(!was){p.box=0;p.due=Date.now()}persist(c);if(!was)logAns(true,true,true);if(!(rv.o&&rv.o.day)){rv.q.splice(Math.min(rv.i+3,rv.q.length),0,{cid:c.id,pid:p.id});rv.total++}rv.i++;rv.done++;nextItem()}break;
+    case'discKnown':{const {c,p}=item();const was=p.seen;markSu(p);if(!p.seenAt)p.seenAt=Date.now();persist(c);if(!was)logAns(true,true,true);rv.ok++;rv.i++;rv.done++;nextItem()}break;
     case'markSu':{const {c,p}=item();markSu(p);persist(c);toast('Classé « Su » : il reviendra dans environ 2 mois');t.remove()}break;
     case'dayNext':learnDay(+t.dataset.d);break;
     case'se':{const {c,p}=item(),b=rv.prev.box;if(t.dataset.v==='h'){p.box=Math.max(1,b);p.due=Date.now()+3*DAY}else{p.box=Math.min(b+2,IV.length-1);p.due=Date.now()+30*DAY}persist(c);rv.i++;rv.done++;nextItem()}break;
@@ -1956,6 +1959,7 @@ main>section:not([hidden]){animation:viewIn .45s var(--ease) both}
 .disc.vio .w{color:#e3b6ff}
 .kpi.vio b{color:var(--vio)}
 .lgl{color:var(--mute);font-weight:500}
+.qdef{font-size:14px;font-weight:400;color:var(--mute);margin-top:6px;line-height:1.4}
 .stt{font-size:13px;font-weight:600}.stt.su{color:#32d74b}.stt.vu{color:var(--mute)}.stt.ko{color:var(--acc)}
 .btn.su{border-color:#32d74b;color:#32d74b}
 .hmini{display:flex;align-items:baseline;gap:8px;align-self:flex-start;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
