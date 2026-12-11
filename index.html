@@ -548,18 +548,30 @@ function learnDay(d){if(!PROG)return;d=d||settings.day;
   if(r&&r.d===d&&r.o&&r.o.phase!=='end'){rv={q:r.q,i:r.i,total:r.q.length,ok:0,done:r.i,up:0,o:r.o,t0:Date.now()};show('vReview');preloadQ(r.q);nextItem();return}
   const ts=PROG.terms.filter(t=>t.d===d);for(const tm of ts)if(!termCard(tm.id))textCard(tm);
   const refs=ts.map(t=>refOf(t.id)).filter(Boolean),fresh=refs.filter(x=>{const p=pOf(x);return p&&!p.seen});
-  rv={q:fresh,i:0,total:fresh.length,ok:0,done:0,up:0,o:{day:d,phase:'new',newIds:(fresh.length?fresh:refs).map(x=>x.pid),newTids:ts.map(t=>t.id),allIds:refs},t0:Date.now()};
+  rv={q:fresh,i:0,total:fresh.length,ok:0,done:0,up:0,o:{day:d,start:Date.now(),phase:'new',newIds:(fresh.length?fresh:refs).map(x=>x.pid),newTids:ts.map(t=>t.id),allIds:refs},t0:Date.now()};
   show('vReview');if(!fresh.length){nextPhase();return}runSave();preloadQ(rv.q);nextItem()}
+function revPool(own){const now=Date.now();
+  const pool=allPoints('').filter(x=>(x.p.seen||x.p.box)&&x.p.kind!=='qa'&&!own.has(x.p.id));
+  const vus=pool.filter(x=>!x.p.su).sort((a,b)=>((b.p.miss?1:0)-(a.p.miss?1:0))||((b.p.lapse||0)-(a.p.lapse||0))||((a.p.due||0)-(b.p.due||0)));
+  const sus=pool.filter(x=>x.p.su&&(x.p.due||0)<=now);return vus.concat(sus).slice(0,10)}
+function dayTids(d){return PROG?PROG.terms.filter(t=>t.d===d).map(t=>t.id):[]}
+/* plan du jour : mots nouveaux prévus / appris, révisions prévues / faites */
+function dayPlan(){const t0=dayStart(),R=settings.run,LD=settings.lastDay;
+  if(R&&R.o&&R.o.phase!=='end'){const o=R.o,st=o.start||t0,tids=o.newTids||dayTids(R.d);let n=0,nd=0;
+    for(const t of tids){const r=refOf(t),p=r&&pOf(r);if(!p)continue;if(!p.seen||(p.seenAt||0)>=st){n++;if(p.seen)nd++}}
+    let rp,rd=0;if(o.revTids){rp=o.revTids.length;for(const t of o.revTids){const r=refOf(t)||{},p=pOf(r)||{};if((p.revAt||0)>=(o.revT0||t0))rd++}}
+    else{const own=new Set(tids.map(refOf).filter(Boolean).map(x=>x.pid));rp=revPool(own).length}
+    return{d:R.d,n,nd,rp,rd}}
+  if(LD&&LD.t0===t0)return LD;
+  const d=settings.day,tids=dayTids(d);let n=0;for(const t of tids){const r=refOf(t),p=r&&pOf(r);if(!p||!p.seen)n++}
+  const own=new Set(tids.map(refOf).filter(Boolean).map(x=>x.pid));return{d,n,nd:0,rp:revPool(own).length,rd:0}}
 function nextPhase(){const o=rv.o,now=Date.now();let q=[];
   if(o.phase==='new'){o.phase='test';o.rq=[];const tids=o.newTids||PROG.terms.filter(t=>t.d===o.day).map(t=>t.id);o.newTids=tids;q=tids.map(refOf).filter(x=>x&&(p=>p&&p.seen)(pOf(x)))}
   else if(o.phase==='test'){o.phase='rev';o.rq=[];const own=new Set((o.newTids||[]).map(refOf).filter(Boolean).map(x=>x.pid).concat(o.allIds.map(x=>x.pid)));
-    const pool=allPoints('').filter(x=>(x.p.seen||x.p.box)&&x.p.kind!=='qa'&&!own.has(x.p.id));
-    const vus=pool.filter(x=>!x.p.su).sort((a,b)=>((b.p.miss?1:0)-(a.p.miss?1:0))||((b.p.lapse||0)-(a.p.lapse||0))||((a.p.due||0)-(b.p.due||0)));
-    const sus=pool.filter(x=>x.p.su&&(x.p.due||0)<=now);
-    q=vus.concat(sus).slice(0,10).map(x=>({cid:x.c.id,pid:x.p.id}))}
+    q=revPool(own).map(x=>({cid:x.c.id,pid:x.p.id,tid:x.p.termId}));o.revTids=[...new Set(q.map(x=>x.tid||x.pid))];o.revT0=now}
   else{endDay();return}
   rv.q=q;rv.i=0;rv.total=q.length;rv.done=0;runSave();if(!q.length){nextPhase();return}preloadQ(q);nextItem()}
-function endDay(){const o=rv.o,d=o.day;o.phase='end';settings.run=null;
+function endDay(){const o=rv.o,d=o.day;{const P=dayPlan();settings.lastDay=Object.assign(P,{t0:dayStart(),d,nd:P.n,rd:Math.min(P.rd,P.rp)})}o.phase='end';settings.run=null;
   if(dayState(d).done&&d>=settings.day)settings.day=firstOpenDay();saveSettings();
   $('#prog').style.width='100%';['#rMeta','#rAsk','#rMode'].forEach(x=>$(x).textContent='');$('#rStage').innerHTML='';$('#rStage').hidden=true;$('#rForm').innerHTML='';
   const nw=o.newIds.length,tN=o.testN||0,tOk=o.testOk||0,rN=o.revN||0;
@@ -1195,10 +1207,10 @@ function streak(){const L=settings.log||{};let n=0,t=Date.now();if(!(L[dkey(t)]|
 function lvlOf(b){b=b||0;return b>=5?3:b>=3?2:b>=1?1:0}
 const LVN=['Nouveau','En cours','Acquis','Maîtrisé'];
 function lvlHtml(b,up){const l=lvlOf(b);return `<span class="lvl${up?' up':''}"><i>${[0,1,2,3].map(k=>`<s class="${k<=l&&b?'on':''}"></s>`).join('')}</i>${up?'Niveau supérieur : ':''}${LVN[l]}</span>`}
-function ringSvg(v,max,label){const r=46,C=2*Math.PI*r,p=Math.min(1,max?v/max:0);return `<svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="${r}" fill="none" stroke="#2c2f36" stroke-width="10"/><circle class="rp" style="--c:${C};--o:${C*(1-p)}" cx="56" cy="56" r="${r}" fill="none" stroke="${p>=1?'#32d74b':'#ff453a'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/></svg><div class="rv"><b><span class="cu" data-v="${v}">${v}</span><em>/${max}</em></b><small>${label}</small></div>`}
+function ringSvg(v,max,label){const r=46,C=2*Math.PI*r,p=max?Math.min(1,v/max):1;return `<svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="${r}" fill="none" stroke="#2c2f36" stroke-width="10"/><circle class="rp" style="--c:${C};--o:${C*(1-p)}" cx="56" cy="56" r="${r}" fill="none" stroke="${p>=1?'#32d74b':'#ff453a'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/></svg><div class="rv"><b><span class="cu" data-v="${v}">${v}</span><em>/${max}</em></b><small>${label}</small></div>`}
 function dayStart(){const d=new Date();d.setHours(0,0,0,0);return d.getTime()}
 function todayCounts(){const t0=dayStart();const N=new Set(),V=new Set();for(const c of Object.values(cards))for(const p of c.points||[]){const k=p.termId||p.id;if((p.seenAt||0)>=t0)N.add(k);if((p.revAt||0)>=t0)V.add(k)}return{n:N.size,r:V.size}}
-function renderToday(pts){const L=Object.assign({},logDay()),TC=todayCounts();L.n=TC.n;L.rv=TC.r;const g=settings.goalR||30,gn=settings.goalN??10;$('#ring').innerHTML=ringSvg(L.n,gn,'');$('#hm').classList.toggle('ok',L.n>=gn);{const rr=L.rv||0;$('#hRev').innerHTML=`<b>${rr}<em>/10</em></b><span>révisions</span>`;$('#hRev').classList.toggle('ok',rr>=10)}$('#tdHelp').textContent=`D’abord le cours du jour (10 nouveaux mots), puis la révision des mots déjà vus. Objectif : ${g} réponses en révision. La série compte les jours d’affilée avec au moins une réponse.`;$('#kStreak').textContent=streak();
+function renderToday(pts){const L=Object.assign({},logDay()),TC=todayCounts();L.n=TC.n;L.rv=TC.r;const g=settings.goalR||30,P=PROG?dayPlan():{n:10,nd:L.n,rp:10,rd:L.rv},gn=P.n;$('#ring').innerHTML=ringSvg(P.nd,gn,'');$('#hm').classList.toggle('ok',P.nd>=gn);{const rr=P.rd||0;$('#hRev').innerHTML=`<b>${rr}<em>/${P.rp}</em></b><span>révisions</span>`;$('#hRev').classList.toggle('ok',rr>=P.rp)}$('#tdHelp').textContent=`D’abord le cours du jour (10 nouveaux mots), puis la révision des mots déjà vus. Objectif : ${g} réponses en révision. La série compte les jours d’affilée avec au moins une réponse.`;$('#kStreak').textContent=streak();
   const due=pts.filter(x=>(x.p.seen||x.p.box)&&(x.p.due||0)<=Date.now()).length;$('#dueN').textContent=due;
   if(PROG){const st=dayState(settings.day);$('#kNew').innerHTML=`${st.seen}<em style="font-style:normal;font-size:.55em;color:var(--mute)">/${st.n}</em>`;$('#kNewL').textContent='mots du jour '+settings.day;
     $('#goBtn').dataset.d=settings.day;$('#goBtn').textContent=st.done?'Jour '+settings.day+' terminé':st.seen?'Continuer le jour '+settings.day:'Commencer le jour '+settings.day;}
