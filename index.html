@@ -540,19 +540,19 @@ function openCours(){if(!PROG){toast('Chargement…');return}
   show('vCours')}
 $('#vQ').addEventListener('input',e=>{voc.q=e.target.value.trim();renderVoc(false)});
 $('#coSel').addEventListener('change',e=>{const d=+e.target.value;if(d)learnDay(d)});
-function refOf(tid){const c=termCard(tid),p=c&&c.points.find(x=>x.termId===tid);if(!p)return null;const L=leaders(c).find(l=>members(c,l).includes(p))||p;return{cid:c.id,pid:L.id}}
-function pOf(r){const c=cards[r.cid];return c&&(c.points||[]).find(x=>x.id===r.pid)}
+function refOf(tid){const c=termCard(tid),p=c&&c.points.find(x=>x.termId===tid);if(!p)return null;const L=leaders(c).find(l=>members(c,l).includes(p))||p;return{cid:c.id,pid:L.id,tid}}
+function pOf(r){const c=cards[r.cid];let p=c&&(c.points||[]).find(x=>x.id===r.pid);if(!p&&r.tid){const n=refOf(r.tid);if(n){r.cid=n.cid;r.pid=n.pid;p=pOf(n)}}return p}
 function runSave(){if(!rv||!rv.o||!rv.o.day)return;settings.run={d:rv.o.day,o:rv.o,q:rv.q,i:rv.i};saveSettings()}
 function learnDay(d){if(!PROG)return;d=d||settings.day;
   const r=settings.run;
   if(r&&r.d===d&&r.o&&r.o.phase!=='end'){rv={q:r.q,i:r.i,total:r.q.length,ok:0,done:r.i,up:0,o:r.o,t0:Date.now()};show('vReview');preloadQ(r.q);nextItem();return}
   const ts=PROG.terms.filter(t=>t.d===d);for(const tm of ts)if(!termCard(tm.id))textCard(tm);
   const refs=ts.map(t=>refOf(t.id)).filter(Boolean),fresh=refs.filter(x=>{const p=pOf(x);return p&&!p.seen});
-  rv={q:fresh,i:0,total:fresh.length,ok:0,done:0,up:0,o:{day:d,phase:'new',newIds:(fresh.length?fresh:refs).map(x=>x.pid),allIds:refs},t0:Date.now()};
+  rv={q:fresh,i:0,total:fresh.length,ok:0,done:0,up:0,o:{day:d,phase:'new',newIds:(fresh.length?fresh:refs).map(x=>x.pid),newTids:ts.map(t=>t.id),allIds:refs},t0:Date.now()};
   show('vReview');if(!fresh.length){nextPhase();return}runSave();preloadQ(rv.q);nextItem()}
 function nextPhase(){const o=rv.o,now=Date.now();let q=[];
-  if(o.phase==='new'){o.phase='test';o.rq=[];q=o.allIds.filter(x=>o.newIds.includes(x.pid)&&(p=>p&&p.seen&&!p.su)(pOf(x)))}
-  else if(o.phase==='test'){o.phase='rev';o.rq=[];const own=new Set(o.allIds.map(x=>x.pid));
+  if(o.phase==='new'){o.phase='test';o.rq=[];const tids=o.newTids||PROG.terms.filter(t=>t.d===o.day).map(t=>t.id);o.newTids=tids;q=tids.map(refOf).filter(x=>x&&(p=>p&&p.seen)(pOf(x)))}
+  else if(o.phase==='test'){o.phase='rev';o.rq=[];const own=new Set((o.newTids||[]).map(refOf).filter(Boolean).map(x=>x.pid).concat(o.allIds.map(x=>x.pid)));
     const pool=allPoints('').filter(x=>(x.p.seen||x.p.box)&&x.p.kind!=='qa'&&!own.has(x.p.id));
     const vus=pool.filter(x=>!x.p.su).sort((a,b)=>((b.p.miss?1:0)-(a.p.miss?1:0))||((b.p.lapse||0)-(a.p.lapse||0))||((a.p.due||0)-(b.p.due||0)));
     const sus=pool.filter(x=>x.p.su&&(x.p.due||0)<=now);
@@ -586,7 +586,7 @@ function progMigrate(){if(!PROG||!cardsReady||!PROG.order||settings.progV===PROG
 fetch('program.json').then(r=>r.json()).then(j=>{PROG0=JSON.stringify(j);PROG=j;applyPin();progMigrate();migr2();migr3();const r=readResume();
   if(r&&r.v==='day'&&r.ws){let n=0;const iv=setInterval(()=>{n++;const R=settings.run;
     const ok=R&&R.d===r.d&&R.q&&R.q.length&&R.q.every(x=>pOf(x));
-    if(ok&&$('#ie').hidden&&$('#nm').hidden&&$('#vHome').hidden===false){clearInterval(iv);learnDay(r.d);const tm=PROG.terms.find(x=>x.id===r.tid);if(tm&&rv){ret={v:'rev',tid:tm.id};openWeb(tm)}}
+    if(ok&&$('#ie').hidden&&$('#nm').hidden&&$('#vHome').hidden===false){clearInterval(iv);learnDay(r.d);const tm=PROG.terms.find(x=>x.id===r.tid);if(tm&&rv){ret={v:'rev',tid:tm.id};store.set('ret',JSON.stringify(ret));openWeb(tm)}}
     else if(n>40){clearInterval(iv);renderHome()}},300)}
   else if(r&&r.v==='prog'&&$('#ie').hidden&&$('#nm').hidden){openProg(r.d,r.tid);if(r.ws){const tm=PROG.terms.find(x=>x.id===r.tid);if(tm)openWeb(tm)}}
   else if(!$('#vHome').hidden)renderHome()}).catch(()=>{});
@@ -1130,7 +1130,7 @@ function cpickHtml(p){if(!PROG||p.kind==='text'||p.kind==='qa')return'';if(p.ter
   return `<div class="cpick"><div class="lab-row"><label>Mot du cours</label></div><input type="text" data-cps="${esc(p.id)}" placeholder="Chercher un mot du cours (français ou anglais)" autocapitalize="off" autocomplete="off"><div class="cpl2">${chipsHtml(p.id,nmCands(''))}</div></div>`}
 function linkTerm(pid,tid){const p=cur.points.find(x=>x.id===pid),t=PROG.terms.find(x=>x.id===tid);if(!p||!t)return;
   const base=mkTermPoint(t,p.kind);for(const k of ['en','enS','fr','frS','def','src','tags','termId'])p[k]=base[k];
-  for(const oc of Object.values(cards))if(oc!==cur&&oc.kind==='text'&&(oc.points||[]).some(q=>q.termId===tid)){const op=oc.points.find(q=>q.termId===tid);for(const k of ['box','due','seen','ex','lapse'])if(op[k]!==undefined)p[k]=op[k];delete cards[oc.id];localDel(oc.id);if(col)col.doc(oc.id).delete().catch(()=>{})}
+  for(const oc of Object.values(cards))if(oc!==cur&&oc.kind==='text'&&(oc.points||[]).some(q=>q.termId===tid)){const op=oc.points.find(q=>q.termId===tid);for(const k of ['box','due','seen','ex','lapse','su','streak','miss','seenAt','revAt'])if(op[k]!==undefined)p[k]=op[k];delete cards[oc.id];localDel(oc.id);if(col)col.doc(oc.id).delete().catch(()=>{})}
   syncGroup(cur,p);persist(cur);openNm(cur,pid);toast('Lié à « '+t.fr+' »')}
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.cps)return;const box=t.parentElement.querySelector('.cpl2');if(box)box.innerHTML=chipsHtml(t.dataset.cps,nmCands(t.value.trim()))});
 function trimPoints(c){for(const p of c.points)for(const k of ['q','en','enS','fr','frS','def','src'])p[k]=String(p[k]||'').trim();for(const l of leaders(c))syncGroup(c,l)}
@@ -1197,7 +1197,7 @@ const LVN=['Nouveau','En cours','Acquis','Maîtrisé'];
 function lvlHtml(b,up){const l=lvlOf(b);return `<span class="lvl${up?' up':''}"><i>${[0,1,2,3].map(k=>`<s class="${k<=l&&b?'on':''}"></s>`).join('')}</i>${up?'Niveau supérieur : ':''}${LVN[l]}</span>`}
 function ringSvg(v,max,label){const r=46,C=2*Math.PI*r,p=Math.min(1,max?v/max:0);return `<svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="${r}" fill="none" stroke="#2c2f36" stroke-width="10"/><circle class="rp" style="--c:${C};--o:${C*(1-p)}" cx="56" cy="56" r="${r}" fill="none" stroke="${p>=1?'#32d74b':'#ff453a'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/></svg><div class="rv"><b><span class="cu" data-v="${v}">${v}</span><em>/${max}</em></b><small>${label}</small></div>`}
 function dayStart(){const d=new Date();d.setHours(0,0,0,0);return d.getTime()}
-function todayCounts(){const t0=dayStart();let n=0,r=0;for(const c of Object.values(cards))for(const p of c.points||[]){if((p.seenAt||0)>=t0)n++;if((p.revAt||0)>=t0)r++}const L=logDay();return{n:Math.max(n,L.n||0),r:Math.max(r,L.rv||0)}}
+function todayCounts(){const t0=dayStart();const N=new Set(),V=new Set();for(const c of Object.values(cards))for(const p of c.points||[]){const k=p.termId||p.id;if((p.seenAt||0)>=t0)N.add(k);if((p.revAt||0)>=t0)V.add(k)}return{n:N.size,r:V.size}}
 function renderToday(pts){const L=Object.assign({},logDay()),TC=todayCounts();L.n=TC.n;L.rv=TC.r;const g=settings.goalR||30,gn=settings.goalN??10;$('#ring').innerHTML=ringSvg(L.n,gn,'');$('#hm').classList.toggle('ok',L.n>=gn);{const rr=L.rv||0;$('#hRev').innerHTML=`<b>${rr}<em>/10</em></b><span>révisions</span>`;$('#hRev').classList.toggle('ok',rr>=10)}$('#tdHelp').textContent=`D’abord le cours du jour (10 nouveaux mots), puis la révision des mots déjà vus. Objectif : ${g} réponses en révision. La série compte les jours d’affilée avec au moins une réponse.`;$('#kStreak').textContent=streak();
   const due=pts.filter(x=>(x.p.seen||x.p.box)&&(x.p.due||0)<=Date.now()).length;$('#dueN').textContent=due;
   if(PROG){const st=dayState(settings.day);$('#kNew').innerHTML=`${st.seen}<em style="font-style:normal;font-size:.55em;color:var(--mute)">/${st.n}</em>`;$('#kNewL').textContent='mots du jour '+settings.day;
@@ -1231,7 +1231,7 @@ $('#rStage').addEventListener('click',openLb);
 function imgBtn(c,p){return c&&c.kind==='text'&&p.termId&&PROG&&PROG.terms.some(t=>t.id===p.termId)?'<button class="btn addimg" data-act="rImg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" style="vertical-align:-4px;margin-right:6px"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>Ajouter une image</button>':''}
 function dayState(d){const ts=PROG.terms.filter(t=>t.d===d);let seen=0,card=0;for(const t of ts){const c=termCard(t.id),p=c&&c.points.find(q=>q.termId===t.id);if(p){card++;if(p.seen||p.box)seen++}}return{n:ts.length,card,seen,done:ts.length&&seen===ts.length}}
 function clozeHtml(t){return esc(t).replace('___','<u>&nbsp;</u>')}
-function item(){const it=rv.q[rv.i],c=cards[it.cid];return{c,p:c&&(c.points||[]).find(p=>p.id===it.pid)}}
+function item(){const it=rv.q[rv.i],p=pOf(it);return{c:cards[it.cid],p}}
 function nextItem(){
   while(rv.i<rv.q.length&&!item().p)rv.i++;
   if(rv.i>=rv.q.length){if(rv.o&&rv.o.day){nextPhase();return}endReview();return}
@@ -1560,8 +1560,13 @@ function progDays(){
 function closeMenus(){document.querySelectorAll('.tmenu').forEach(m=>{if(!m.hidden){m.hidden=true;const d=m.querySelector('.del');if(d){d.dataset.sure='';d.lastChild.textContent='Supprimer'}m.previousElementSibling.setAttribute('aria-expanded','false')}})}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus()});
 let ret=null;
-function goHome(){store.set('resume','null');ret=null;overlay(null);ie=null;cur=null;show('vHome');renderHome()}
-function goBack(){const r=ret;ret=null;overlay(null);ie=null;cur=null;if(r&&r.v==='rev'&&rv){show('vReview');const nc=termCard(r.tid),np=nc&&nc.kind!=='text'&&nc.points.find(q=>q.termId===r.tid);if(np){rv.q.splice(Math.min(rv.i+1,rv.q.length),0,{cid:nc.id,pid:np.id});rv.total++;toast('Image ajoutée : le mot revient tout de suite sur sa photo')}rv.i++;rv.done++;nextItem();return}if(r&&r.v==='voc')openVoc(null,undefined,r.k);else if(r&&r.v==='prog')openProg(r.d,r.tid);else if(r&&r.v==='cat')openCat(r.f,r.pid);else{show('vHome');renderHome()}}
+function goHome(){store.set('resume','null');store.set('ret','null');ret=null;overlay(null);ie=null;cur=null;show('vHome');renderHome()}
+function goBack(){let r=ret;if(!r){try{r=JSON.parse(store.get('ret','null'))}catch(e){}}ret=null;store.set('ret','null');overlay(null);ie=null;cur=null;
+  if(r&&r.v==='rev'&&(!rv||!rv.q)&&settings.run&&settings.run.o&&settings.run.o.phase!=='end'){learnDay(settings.run.d)}
+  if(r&&r.v==='rev'&&rv&&rv.q){show('vReview');const nr=refOf(r.tid);
+    if(nr){const k=rv.q.findIndex((x,j)=>j>=rv.i&&(x.tid===r.tid||(pOf(x)||{}).termId===r.tid));if(k>=0)rv.q[k]=nr;else rv.q.splice(rv.i,0,nr)}
+    if(rv.o&&rv.o.allIds){rv.o.allIds=rv.o.allIds.map(x=>(pOf(x)||{}).termId===r.tid||x.tid===r.tid?(nr||x):x)}
+    nextItem();return}if(r&&r.v==='voc')openVoc(null,undefined,r.k);else if(r&&r.v==='prog')openProg(r.d,r.tid);else if(r&&r.v==='cat')openCat(r.f,r.pid);else{show('vHome');renderHome()}}
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act],[data-tool],[data-sug]');
   if(!t||t.dataset.act!=='tmenu'&&t.dataset.act!=='tdel')closeMenus();
@@ -1638,7 +1643,7 @@ document.addEventListener('click',e=>{
     case'freeGo':startReview($('#fCat').value,{act:$('#fAct').value==='all'?'':$('#fAct').value,scope:$('#fScope').value,max:+$('#fMax').value});break;
     case'dash':openDash();break;
     case'mFam':dashFam=t.dataset.f;openDash();break;
-    case'rImg':{const {c,p}=item();if(!p||!p.termId)break;const tm=PROG.terms.find(x=>x.id===p.termId);if(!tm)break;if(!p.seen){p.seen=1;persist(c)}ret={v:'rev',tid:tm.id};openWeb(tm)}break;
+    case'rImg':{const {c,p}=item();if(!p||!p.termId)break;const tm=PROG.terms.find(x=>x.id===p.termId);if(!tm)break;if(!p.seen){p.seen=1;persist(c)}ret={v:'rev',tid:tm.id};store.set('ret',JSON.stringify(ret));openWeb(tm)}break;
     case'cpk':linkTerm(t.dataset.pid,t.dataset.tid);break;
     case'speak':e.preventDefault();speak(t.dataset.t,t.dataset.l);break;
     case'discOk':{const {c,p}=item();const was=p.seen;p.seen=1;if(!p.seenAt)p.seenAt=Date.now();if(!was){p.box=0;p.due=Date.now()}persist(c);if(!was)logAns(true,true,true);if(!(rv.o&&rv.o.day)){rv.q.splice(Math.min(rv.i+3,rv.q.length),0,{cid:c.id,pid:p.id});rv.total++}rv.i++;rv.done++;nextItem()}break;
