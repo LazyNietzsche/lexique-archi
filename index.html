@@ -577,7 +577,7 @@ function endDay(){const o=rv.o,d=o.day;{const P=dayPlan();settings.lastDay=Objec
   const nw=o.newIds.length,tN=o.testN||0,tOk=o.testOk||0,rN=o.revN||0;
   $('#rFb').innerHTML=`<div class="endc"><div class="big">Jour ${d}</div><h2 style="font-size:22px;margin-top:8px">terminé</h2></div><div class="endk"><div class="kpi vio"><b>${nw}</b><span>mots nouveaux</span></div><div class="kpi"><b>${tN?Math.round(tOk/tN*100)+' %':'—'}</b><span>réussite au test</span></div><div class="kpi"><b>${rN}</b><span>mots révisés</span></div></div>`;
   const nd=settings.day!==d?settings.day:Math.min(PROG.days.length,d+1);
-  $('#rBtns').innerHTML=`<button class="btn pri" data-act="dayNext" data-d="${nd}">Jour suivant · jour ${nd}</button><button class="btn" data-act="sess">Révision</button><button class="btn" data-act="home">Accueil</button>`}
+  $('#rBtns').innerHTML=`<button class="btn pri" data-act="dayNext" data-d="${nd}">Jour suivant · jour ${nd}</button><button class="btn" data-act="sess">Révision</button><button class="btn" data-act="home">Accueil</button><button class="btn sit" data-act="sitSoon">Mise en situation réelle<small>Bientôt</small></button>`}
 function markDay(d){for(const tm of PROG.terms.filter(t=>t.d===d)){let c=termCard(tm.id);if(!c)c=textCard(tm);const p=c.points.find(x=>x.termId===tm.id);if(p&&!p.seen){p.seen=1;if(!p.box){p.box=1;p.due=Date.now()+DAY}persist(c)}}
   if(d>=settings.day){settings.day=Math.min(PROG.days.length,firstOpenDay());saveSettings()}toast('Jour '+d+' marqué comme fait')}
 function firstOpenDay(){for(const x of PROG.days)if(!dayState(x.d).done)return x.d;return PROG.days.length}
@@ -1501,13 +1501,16 @@ function openWeb(t){
   {const fc=PROG?famCards(t):[],par=t.parent&&PROG.terms.find(x=>x.id===t.parent);
    $('#famBox').innerHTML=fc.length?`<div class="lhead"><b>Placer sur une image de la même famille</b></div><div class="lg">${fc.map(c=>`<div class="lgi" data-act="famUse" data-id="${esc(c.id)}" role="button" tabindex="0"><img alt="" src="${esc(imgSrc(c))}"></div>`).join('')}</div>`:''}const inRv=ret&&ret.v==='rev';if(!inRv)ret={v:'prog',d:progDay,tid:t.id};$('#wsWeb').hidden=false;$('#wsK').textContent='Choisir une image';renderLib();
   $('#wsT').textContent=t.en;$('#wsF').textContent=t.fr;
-  const q=s=>encodeURIComponent(s),en=t.en+' architecture',fr=t.fr+' architecture';
-  let L=[['Wikimedia Commons','images libres',`https://commons.wikimedia.org/w/index.php?search=${q(t.en)}&title=Special:MediaSearch&type=image`],
+  const q=s=>encodeURIComponent(s);
+  const LOC={'Toiture':['toit','roof'],'Charpente':['charpente','roof structure'],'Fenêtre':['fenêtre','window'],'Porte':['porte','door'],'Escalier':['escalier','staircase'],'Façade':['façade','facade'],'Fondation':['fondation','foundation'],'Plancher':['plancher','floor'],'Mur':['mur','wall']};
+  const par=t.parent&&PROG&&PROG.terms.find(x=>x.id===t.parent);
+  let lf='',le='';if(par){lf=par.fr;le=par.en||''}else{const k=(t.tags||[]).find(x=>LOC[x]);if(k){lf=LOC[k][0];le=LOC[k][1]}}
+  const has=(a,b)=>!b||a.toLowerCase().includes(b.toLowerCase());
+  const fr=t.fr+(has(t.fr,lf)?'':' '+lf),en=(t.en||t.fr)+(has(t.en||'',le)?'':' '+le);
+  const L=[['Google Images','français',`https://www.google.com/search?tbm=isch&q=${q(fr)}`],
     ['Google Images','anglais',`https://www.google.com/search?tbm=isch&q=${q(en)}`],
-    ['Google Images','français',`https://www.google.com/search?tbm=isch&q=${q(fr)}`],
+    ['Wikimedia Commons','images libres',`https://commons.wikimedia.org/w/index.php?search=${q(t.en||t.fr)}&title=Special:MediaSearch&type=image`],
     ['Bing Images','anglais',`https://www.bing.com/images/search?q=${q(en)}`]];
-  if(t.ref){const par=t.parent&&PROG.terms.find(x=>x.id===t.parent),fq=t.fr+(par&&!t.fr.includes(par.fr)?' '+par.fr:'')+' architecture';
-    L=[['Google Images','français',`https://www.google.com/search?tbm=isch&q=${q(fq)}`],['Wikimedia Commons','français',`https://commons.wikimedia.org/w/index.php?search=${q(t.fr)}&title=Special:MediaSearch&type=image`],['Google Images','anglais',`https://www.google.com/search?tbm=isch&q=${q(en)}`],['Bing Images','français',`https://www.bing.com/images/search?q=${q(fq)}`]]}
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   $('#bwC').parentElement.hidden=!ios;
   const ch=ios&&(settings.browser||'chrome')==='chrome';$('#bwC').setAttribute('aria-pressed',String(ch));$('#bwS').setAttribute('aria-pressed',String(!ch));
@@ -1626,6 +1629,7 @@ document.addEventListener('click',e=>{
     case'brw':settings.browser=t.dataset.b;saveSettings();{const tm=pendTerm;if(tm)openWeb(tm)}break;
     case'libAdd':$('#libIn').click();break;
     case'libOpen':openLib();break;
+    case'sitSoon':toast('Les mises en situation réelle arrivent bientôt');break;
     case'libUse':useLib(id);break;
     case'famUse':{const c=cards[id];if(c&&pendTerm){c.pend=pendTerm.id;pendTerm=null;closeWeb();openIe(c);toast('Choisis une nouvelle couleur et entoure l’élément.')}}break;
     case'libDel':{e.stopPropagation();if(t.dataset.sure!=='1'){t.dataset.sure='1';t.classList.add('sure');t.textContent='Retirer ?';setTimeout(()=>{if(t.isConnected){t.dataset.sure='';t.classList.remove('sure');t.textContent='×'}},3000);break}
@@ -1976,6 +1980,7 @@ main>section:not([hidden]){animation:viewIn .45s var(--ease) both}
 .disc.vio .w{color:#e3b6ff}
 .kpi.vio b{color:var(--vio)}
 .lgl{color:var(--mute);font-weight:500}
+#rBtns{flex-wrap:wrap}#rBtns .btn.sit{flex-basis:100%;width:100%;display:flex;flex-direction:column;align-items:center;gap:2px;border-style:dashed;opacity:.85}#rBtns .btn.sit small{font-size:11px;font-weight:500;color:var(--mute)}
 .qdef{font-size:14px;font-weight:400;color:var(--mute);margin-top:6px;line-height:1.4}
 .stt{font-size:13px;font-weight:600}.stt.su{color:#32d74b}.stt.vu{color:var(--mute)}.stt.ko{color:var(--acc)}
 .btn.su{border-color:#32d74b;color:#32d74b}
