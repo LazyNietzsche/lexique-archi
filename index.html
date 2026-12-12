@@ -81,7 +81,7 @@ details.help ol{padding-left:20px;color:var(--mute);font-size:14px}
 @media(max-width:420px){.filters{grid-template-columns:1fr}}
 </style>
 <section id="vHome">
-  <div class="hm" id="hm"><div class="hring" id="ring"></div><div class="hmini" id="hRev"></div><button class="btn pri" data-act="learn" id="goBtn">Continuer le cours</button><button class="btn" data-act="sess" id="revBtn">Révision</button></div>
+  <div class="hm" id="hm"><div class="hstk" id="hStk"></div><div class="hring" id="ring"></div><div class="hmini" id="hRev"></div><button class="btn pri" data-act="learn" id="goBtn">Continuer le cours</button><button class="btn" data-act="sess" id="revBtn">Révision</button></div>
   <div hidden><span id="tdTitle"></span><b id="kStreak"></b><b id="dueN"></b><span id="dueTxt"></span><b id="kNew"></b><span id="kNewL"></span><span id="tdHelp"></span><span id="totTxt"></span></div>
   <input type="file" id="fileIn" accept="image/*" hidden>
   <input type="hidden" id="deckF" value="">
@@ -157,7 +157,7 @@ details.help ol{padding-left:20px;color:var(--mute);font-size:14px}
 .prog i{display:block;height:100%;background:var(--red);width:0;transition:width .3s}
 .ask{font:700 22px/1.2 Archivo,sans-serif;margin:16px 0 0}
 .fb{margin-top:12px;display:grid;gap:6px}
-.fb div{padding:8px 12px;border-radius:10px;background:var(--panel)}
+.fb div:not(.eaw):not(.eaw div){padding:8px 12px;border-radius:10px;background:var(--panel)}
 .fb .y{color:var(--ok);font-weight:600}.fb .x{color:var(--red);font-weight:600}
 .fb .def{font-size:14px;color:var(--mute);background:none;padding:2px 0}
 .ans input.ok{border-color:var(--ok)}.ans input.ko{border-color:var(--red)}
@@ -211,7 +211,7 @@ details.help ol{padding-left:20px;color:var(--mute);font-size:14px}
   <div class="dk4" id="coK"></div>
   <div class="card"><h3>Jours</h3><div class="muted" id="pSum" style="margin:-6px 0 10px"></div><div id="pLv"></div><div class="dgrid" id="dGrid"></div><div class="leg" id="dgLeg" style="margin-top:10px"></div></div>
   <div class="card"><h3>Révisions des 14 derniers jours</h3><div class="leg" id="dLeg"></div><div class="bars" id="dBars"></div><div class="blab" id="dLab"></div></div>
-  <div class="card"><h3>Maîtrise par catégorie</h3><div class="leg" id="mLeg"></div><div class="vtabs" id="mFam"></div><div id="mRows"></div></div>
+  <div class="card"><h3>Mots appris par catégorie</h3><div class="leg" id="mLeg"></div><div class="vtabs" id="mFam"></div><div id="mRows"></div></div>
   <div class="card"><h3>Objectifs quotidiens</h3>
     <div class="goals"><div><label for="gN">Nouveaux mots par jour</label><input type="number" id="gN" min="0" max="50" step="1"></div><div><label for="gR">Réponses en révision par jour</label><input type="number" id="gR" min="5" max="300" step="5"></div></div>
     <div class="goals" style="margin-top:4px"><div><label for="gC">Phrases à trous</label><select id="gC"><option value="0">Jamais</option><option value="0.15">De temps en temps</option><option value="0.3">Souvent</option></select></div><div><label for="gS">Auto-évaluation après une bonne réponse</label><select id="gS"><option value="1">Oui (Hésité / Su / Facile)</option><option value="0">Non, plus rapide</option></select></div></div>
@@ -550,6 +550,63 @@ function learnDay(d){if(!PROG)return;d=d||settings.day;
   const refs=ts.map(t=>refOf(t.id)).filter(Boolean),fresh=refs.filter(x=>{const p=pOf(x);return p&&!p.seen});
   rv={q:fresh,i:0,total:fresh.length,ok:0,done:0,up:0,o:{day:d,start:Date.now(),phase:'new',newIds:(fresh.length?fresh:refs).map(x=>x.pid),newTids:ts.map(t=>t.id),allIds:refs},t0:Date.now()};
   show('vReview');if(!fresh.length){nextPhase();return}runSave();preloadQ(rv.q);nextItem()}
+
+const BOLT='<svg class="bolt" viewBox="0 0 12 20" aria-hidden="true"><path d="M7.5 0 0 11.5h4.8L3.6 20 12 7.8H7L7.5 0Z"/></svg>';
+const rcol=r=>r<1/3?'var(--red)':r<2/3?'#ff9f0a':'var(--ok)';
+function termMap(){const m={};for(const x of allPoints(''))if(x.p.termId&&!m[x.p.termId])m[x.p.termId]=x.p;return m}
+function tagTotals(){const tot={};if(PROG)for(const t of PROG.terms)for(const g of t.tags||[])tot[g]=(tot[g]||0)+1;return tot}
+function seenByTag(M){const o={};if(PROG)for(const t of PROG.terms){const p=M[t.id];if(p&&p.seen)for(const g of t.tags||[])o[g]=(o[g]||0)+1}return o}
+function acqByTag(M){const o={};if(PROG)for(const t of PROG.terms){const p=M[t.id];if(p&&lvlOf(p.box)>=2)for(const g of t.tags||[])o[g]=(o[g]||0)+1}return o}
+const mainTag=t=>(t&&t.tags&&t.tags[0])||'Autres';
+function eaSub(c,cls){return `<div class="eas"><div class="ean"><b>${icon(c.n,'ico s')}<span>${esc(c.n)}</span></b><span class="eapl ${cls}">+${c.add}</span></div><div class="eact"><span class="eav">${c.k0}</span> / ${c.t}${c.lab?' '+c.lab:''}</div><div class="eatrk"><div class="eafill"></div></div></div>`}
+function setEB(el,r){el.style.width=(Math.max(.02,Math.min(1,r))*100)+'%';el.style.backgroundColor=rcol(r)}
+function endData(o){const M=termMap(),tot=tagTotals(),TT=PROG?PROG.terms.length:0,T=id=>PROG.terms.find(x=>x.id===id);
+  const st=o.start||dayStart();const newT=(o.newTids||dayTids(o.day)).filter(id=>{const p=M[id];return p&&p.seen&&((p.seenAt||0)>=st||(o.newIds||[]).includes(p.id))});
+  const seenAll=PROG?PROG.terms.filter(t=>M[t.id]&&M[t.id].seen).length:0;
+  const sb=seenByTag(M),g={};for(const id of newT){const k=mainTag(T(id));g[k]=(g[k]||0)+1}
+  const NEW=Object.entries(g).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([n,add])=>({n,add,k1:sb[n]||0,k0:Math.max(0,(sb[n]||0)-add),t:tot[n]||add}));
+  const ab=acqByTag(M),RB=o.revBox||{},gr={},dlt={};for(const id of (o.revTids||[])){const t=T(id);if(!t)continue;const k=mainTag(t);gr[k]=(gr[k]||0)+1;
+    const now=lvlOf((M[id]||{}).box)>=2,bef=lvlOf(RB[id])>=2;if(now!==bef)dlt[k]=(dlt[k]||0)+(now?1:-1)}
+  const REV=Object.entries(gr).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([n,add])=>({n,add,k1:ab[n]||0,k0:Math.max(0,(ab[n]||0)-(dlt[n]||0)),t:tot[n]||add,lab:'acquis'}));
+  return{d:o.day,NEWN:newT.length,BASE:seenAll-newT.length,TT,NEW,REV,REVN:(o.revTids||[]).length,tN:o.testN||0,tOk:o.testOk||0,S:streak()}}
+function endTable(D,nd){const all=D.NEW.map(c=>({...c,cl:'v'})).concat(D.REV.map(c=>({...c,cl:'g'})));const ra=(D.BASE+D.NEWN)/Math.max(1,D.TT);
+  $('#rFb').innerHTML=`<div class="eaw"><div class="endc"><div class="big">Jour ${D.d}</div><h2 style="font-size:22px;margin-top:8px">terminé</h2><div class="eastk">${BOLT}<b>${D.S}</b> jour${D.S>1?'s':''} d’affilée <span class="eap1">+1</span></div></div>
+  <div class="endk"><div class="kpi vio"><b>+${D.NEWN}</b><span>mots nouveaux</span></div><div class="kpi"><b>${D.tN?Math.round(D.tOk/D.tN*100)+' %':'—'}</b><span>réussite au test</span></div><div class="kpi"><b>${D.REVN}</b><span>mots révisés</span></div></div>
+  <div class="eal"><div class="eai"><b>Tous les mots</b><em>${D.BASE+D.NEWN} / ${D.TT}</em><div class="eatrk"><div class="eafill" style="width:${Math.max(2,ra*100)}%;background:${rcol(ra)}"></div></div></div>
+  ${all.map(c=>{const r=c.k1/Math.max(1,c.t);return `<div class="eai"><b>${icon(c.n,'ico s')}${esc(c.n)} <span class="eapl ${c.cl}">+${c.add}</span></b><em>${c.k1} / ${c.t}${c.lab?' '+c.lab:''}</em><div class="eatrk"><div class="eafill" style="width:${Math.max(2,r*100)}%;background:${rcol(r)}"></div></div></div>`}).join('')}</div>`;
+  $('#rBtns').innerHTML=`<button class="btn pri" data-act="dayNext" data-d="${nd}">Jour suivant · jour ${nd}</button><button class="btn" data-act="sess">Révision</button><button class="btn" data-act="home">Accueil</button><button class="btn sit" data-act="sitSoon">Mise en situation réelle<small>Bientôt</small></button>`}
+let eaRun=0;
+async function endAnim(D,nd){const me=++eaRun,alive=()=>me===eaRun&&!$('#vReview').hidden,wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const ease='cubic-bezier(.2,.9,.25,1)';
+  const pop=(el,ms=520)=>el.animate([{opacity:0,transform:'translateY(10px) scale(.6)'},{opacity:1,transform:'translateY(-4px) scale(1.15)',offset:.6},{opacity:1,transform:'none'}],{duration:ms,easing:ease,fill:'forwards'}).finished;
+  const count=(el,a,b,ms)=>new Promise(res=>{const t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/ms),e=1-Math.pow(1-k,3);el.textContent=Math.round(a+(b-a)*e);k<1?requestAnimationFrame(f):res()})(t0)});
+  const drop=el=>el.animate([{opacity:0,transform:'translateY(-30px) scale(.8)'},{opacity:1,transform:'none'}],{duration:520,easing:ease,fill:'forwards'});
+  const skip=()=>{eaRun++;endTable(D,nd)};
+  $('#rBtns').innerHTML='';
+  $('#rFb').innerHTML=`<div class="eaw"><div class="eatop"><button class="btn" id="eaTab" data-act="eaTab">Tableau →</button></div>
+  <div class="endc"><div class="big">Jour ${D.d}</div><h2 style="font-size:22px;margin-top:8px">terminé</h2><div class="eastk">${BOLT}<b>${D.S}</b> jour${D.S>1?'s':''} d’affilée <span class="eap1" id="eaP1" style="opacity:0">+1</span></div></div>
+  <div class="eam"><div class="eal2">Tous les mots appris</div><div class="earow"><span class="eanum" id="eaN">${D.BASE}</span><span class="eatot">/ ${D.TT}</span><span class="eab v" id="eaB">+${D.NEWN}</span></div><div class="eatrk"><div class="eafill" id="eaF"></div></div></div>
+  <div class="eag" id="eaG1">${D.NEW.map(c=>eaSub(c,'v')).join('')}</div>
+  <div class="easec" id="eaSec">Révision des anciens mots</div>
+  <div class="eam" id="eaM2" style="opacity:0;margin-top:8px"><div class="eal2">Mots revus aujourd’hui</div><div class="earow"><span class="eanum" id="eaR">0</span><span class="eatot">/ ${D.REVN}</span><span class="eab g" id="eaRB">+${D.REVN}</span></div></div>
+  <div class="eag" id="eaG2">${D.REV.map(c=>eaSub(c,'g')).join('')}</div></div>`;
+  const F=$('#eaF');F.style.transition='none';setEB(F,D.BASE/Math.max(1,D.TT));F.offsetWidth;F.style.transition='';
+  for(const [box,list] of [['#eaG1',D.NEW],['#eaG2',D.REV]])[...$(box).children].forEach((el,i)=>{const f=el.querySelector('.eafill');f.style.transition='none';setEB(f,list[i].k0/list[i].t);f.offsetWidth;f.style.transition=''});
+  $('#eaTab').onclick=skip;
+  await wait(350);if(!alive())return;
+  $('#eaP1').animate([{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1.35)',offset:.6},{opacity:1,transform:'none'}],{duration:600,easing:ease,fill:'forwards'});
+  await wait(700);if(!alive())return;
+  if(D.NEWN){await pop($('#eaB'));if(!alive())return;count($('#eaN'),D.BASE,D.BASE+D.NEWN,900);setEB(F,(D.BASE+D.NEWN)/Math.max(1,D.TT));await wait(1000);if(!alive())return;
+    $('#eaB').animate([{opacity:1},{opacity:0,transform:'translateY(18px) scale(.7)'}],{duration:350,easing:'ease-in',fill:'forwards'});await wait(220);
+    for(const [i,el] of [...$('#eaG1').children].entries()){if(!alive())return;const c=D.NEW[i];drop(el);await wait(260);pop(el.querySelector('.eapl'),420);count(el.querySelector('.eav'),c.k0,c.k1,700);setEB(el.querySelector('.eafill'),c.k1/c.t);await wait(240)}
+    await wait(900)}
+  if(!alive())return;
+  if(D.REVN){$('#eaSec').animate([{opacity:0},{opacity:1}],{duration:400,fill:'forwards'});
+    await $('#eaM2').animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:450,easing:ease,fill:'forwards'}).finished;if(!alive())return;
+    await pop($('#eaRB'));count($('#eaR'),0,D.REVN,900);await wait(500);
+    $('#eaRB').animate([{opacity:1},{opacity:0,transform:'translateY(18px) scale(.7)'}],{duration:350,easing:'ease-in',fill:'forwards'});
+    for(const [i,el] of [...$('#eaG2').children].entries()){if(!alive())return;const c=D.REV[i];drop(el);await wait(220);pop(el.querySelector('.eapl'),420);count(el.querySelector('.eav'),c.k0,c.k1,700);setEB(el.querySelector('.eafill'),c.k1/c.t);await wait(200)}}
+  await wait(500);if(!alive())return;$('#eaTab').classList.add('on')}
 function revPool(own){const now=Date.now();
   const pool=allPoints('').filter(x=>(x.p.seen||x.p.box)&&x.p.kind!=='qa'&&!own.has(x.p.id));
   const vus=pool.filter(x=>!x.p.su).sort((a,b)=>((b.p.miss?1:0)-(a.p.miss?1:0))||((b.p.lapse||0)-(a.p.lapse||0))||((a.p.due||0)-(b.p.due||0)));
@@ -568,16 +625,13 @@ function dayPlan(){const t0=dayStart(),R=settings.run,LD=settings.lastDay;
 function nextPhase(){const o=rv.o,now=Date.now();let q=[];
   if(o.phase==='new'){o.phase='test';o.rq=[];const tids=o.newTids||PROG.terms.filter(t=>t.d===o.day).map(t=>t.id);o.newTids=tids;q=tids.map(refOf).filter(x=>x&&(p=>p&&p.seen)(pOf(x)))}
   else if(o.phase==='test'){o.phase='rev';o.rq=[];const own=new Set((o.newTids||[]).map(refOf).filter(Boolean).map(x=>x.pid).concat(o.allIds.map(x=>x.pid)));
-    q=revPool(own).map(x=>({cid:x.c.id,pid:x.p.id,tid:x.p.termId}));o.revTids=[...new Set(q.map(x=>x.tid||x.pid))];o.revT0=now}
+    q=revPool(own).map(x=>({cid:x.c.id,pid:x.p.id,tid:x.p.termId}));o.revTids=[...new Set(q.map(x=>x.tid||x.pid))];o.revT0=now;o.revBox={};for(const x of q){const p=pOf(x);if(p&&x.tid)o.revBox[x.tid]=p.box||0}}
   else{endDay();return}
   rv.q=q;rv.i=0;rv.total=q.length;rv.done=0;runSave();if(!q.length){nextPhase();return}preloadQ(q);nextItem()}
 function endDay(){const o=rv.o,d=o.day;{const P=dayPlan();settings.lastDay=Object.assign(P,{t0:dayStart(),d,nd:P.n,rd:Math.min(P.rd,P.rp)})}o.phase='end';settings.run=null;
   if(dayState(d).done&&d>=settings.day)settings.day=firstOpenDay();saveSettings();
   $('#prog').style.width='100%';['#rMeta','#rAsk','#rMode'].forEach(x=>$(x).textContent='');$('#rStage').innerHTML='';$('#rStage').hidden=true;$('#rForm').innerHTML='';
-  const nw=o.newIds.length,tN=o.testN||0,tOk=o.testOk||0,rN=o.revN||0;
-  $('#rFb').innerHTML=`<div class="endc"><div class="big">Jour ${d}</div><h2 style="font-size:22px;margin-top:8px">terminé</h2></div><div class="endk"><div class="kpi vio"><b>${nw}</b><span>mots nouveaux</span></div><div class="kpi"><b>${tN?Math.round(tOk/tN*100)+' %':'—'}</b><span>réussite au test</span></div><div class="kpi"><b>${rN}</b><span>mots révisés</span></div></div>`;
-  const nd=settings.day!==d?settings.day:Math.min(PROG.days.length,d+1);
-  $('#rBtns').innerHTML=`<button class="btn pri" data-act="dayNext" data-d="${nd}">Jour suivant · jour ${nd}</button><button class="btn" data-act="sess">Révision</button><button class="btn" data-act="home">Accueil</button><button class="btn sit" data-act="sitSoon">Mise en situation réelle<small>Bientôt</small></button>`}
+  const nd=settings.day!==d?settings.day:Math.min(PROG.days.length,d+1);endAnim(endData(o),nd)}
 function markDay(d){for(const tm of PROG.terms.filter(t=>t.d===d)){let c=termCard(tm.id);if(!c)c=textCard(tm);const p=c.points.find(x=>x.termId===tm.id);if(p&&!p.seen){p.seen=1;if(!p.box){p.box=1;p.due=Date.now()+DAY}persist(c)}}
   if(d>=settings.day){settings.day=Math.min(PROG.days.length,firstOpenDay());saveSettings()}toast('Jour '+d+' marqué comme fait')}
 function firstOpenDay(){for(const x of PROG.days)if(!dayState(x.d).done)return x.d;return PROG.days.length}
@@ -1210,7 +1264,7 @@ function lvlHtml(b,up){const l=lvlOf(b);return `<span class="lvl${up?' up':''}">
 function ringSvg(v,max,label){const r=46,C=2*Math.PI*r,p=max?Math.min(1,v/max):1;return `<svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="${r}" fill="none" stroke="#2c2f36" stroke-width="10"/><circle class="rp" style="--c:${C};--o:${C*(1-p)}" cx="56" cy="56" r="${r}" fill="none" stroke="${p>=1?'#32d74b':'#ff453a'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/></svg><div class="rv"><b><span class="cu" data-v="${v}">${v}</span><em>/${max}</em></b><small>${label}</small></div>`}
 function dayStart(){const d=new Date();d.setHours(0,0,0,0);return d.getTime()}
 function todayCounts(){const t0=dayStart();const N=new Set(),V=new Set();for(const c of Object.values(cards))for(const p of c.points||[]){const k=p.termId||p.id;if((p.seenAt||0)>=t0)N.add(k);if((p.revAt||0)>=t0)V.add(k)}return{n:N.size,r:V.size}}
-function renderToday(pts){const L=Object.assign({},logDay()),TC=todayCounts();L.n=TC.n;L.rv=TC.r;const g=settings.goalR||30,P=PROG?dayPlan():{n:10,nd:L.n,rp:10,rd:L.rv},gn=P.n;$('#ring').innerHTML=ringSvg(P.nd,gn,'');$('#hm').classList.toggle('ok',P.nd>=gn);{const rr=P.rd||0;$('#hRev').innerHTML=`<b>${rr}<em>/${P.rp}</em></b><span>révisions</span>`;$('#hRev').classList.toggle('ok',rr>=P.rp)}$('#tdHelp').textContent=`D’abord le cours du jour (10 nouveaux mots), puis la révision des mots déjà vus. Objectif : ${g} réponses en révision. La série compte les jours d’affilée avec au moins une réponse.`;$('#kStreak').textContent=streak();
+function renderToday(pts){const L=Object.assign({},logDay()),TC=todayCounts();L.n=TC.n;L.rv=TC.r;const g=settings.goalR||30,P=PROG?dayPlan():{n:10,nd:L.n,rp:10,rd:L.rv},gn=P.n;$('#ring').innerHTML=ringSvg(P.nd,gn,'');$('#hm').classList.toggle('ok',P.nd>=gn);{const rr=P.rd||0;$('#hRev').innerHTML=`<b>${rr}<em>/${P.rp}</em></b><span>révisions</span>`;$('#hRev').classList.toggle('ok',rr>=P.rp)}$('#tdHelp').textContent=`D’abord le cours du jour (10 nouveaux mots), puis la révision des mots déjà vus. Objectif : ${g} réponses en révision. La série compte les jours d’affilée avec au moins une réponse.`;$('#kStreak').textContent=streak();{const S=streak(),LD=settings.lastDay,td=LD&&LD.t0===dayStart();$('#hStk').innerHTML=`${BOLT}<b>${S}</b><span>jour${S>1?'s':''} d’affilée</span>${td?'<em>+1</em>':''}`}
   const due=pts.filter(x=>(x.p.seen||x.p.box)&&(x.p.due||0)<=Date.now()).length;$('#dueN').textContent=due;
   if(PROG){const st=dayState(settings.day);$('#kNew').innerHTML=`${st.seen}<em style="font-style:normal;font-size:.55em;color:var(--mute)">/${st.n}</em>`;$('#kNewL').textContent='mots du jour '+settings.day;
     $('#goBtn').dataset.d=settings.day;$('#goBtn').textContent=st.done?'Jour '+settings.day+' terminé':st.seen?'Continuer le jour '+settings.day:'Commencer le jour '+settings.day;}
@@ -1367,7 +1421,11 @@ function openDash(){
   const F=facets();$('#mFam').innerHTML=Object.keys(F).map(f=>`<button data-act="mFam" data-f="${esc(f)}" aria-pressed="${f===dashFam}">${esc(f)}</button>`).join('');
   const tot={};if(PROG)for(const t of PROG.terms)for(const g2 of t.tags)tot[g2]=(tot[g2]||0)+1;
   const rows=(F[dashFam]||[]).map(tag=>{const c=[0,0,0,0];for(const x of pts)if((x.p.tags||[]).includes(tag)&&(x.p.seen||x.p.box))c[lvlOf(x.p.box)]++;const n=Math.max(tot[tag]||0,c.reduce((a,b)=>a+b,0));return{tag,c,n}}).filter(r=>r.n);
-  $('#mRows').innerHTML=rows.length?rows.map(r=>`<div class="mrow"><span class="ml">${icon(r.tag,'ico s')}${esc(r.tag)}</span><div class="mbar" title="${esc(r.tag)} : ${LVN.map((l,i)=>l+' '+r.c[i]).join(', ')} sur ${r.n} mots">${r.c.map((v,i)=>v?`<i style="width:${v/r.n*100}%;background:${MCOL[i]}"></i>`:'').join('')}</div><span class="muted" style="text-align:right">${r.c[2]+r.c[3]}/${r.n}</span></div>`).join(''):'<p class="muted">Rien encore dans cette famille.</p>';
+  {const M=termMap(),sb=seenByTag(M),TT=PROG?PROG.terms.length:0,sa=PROG?PROG.terms.filter(t=>M[t.id]&&M[t.id].seen).length:0,ra=sa/Math.max(1,TT);
+   $('#mLeg').innerHTML='';
+   $('#mRows').innerHTML=`<div class="eam"><div class="eal2">Tous les mots appris</div><div class="earow"><span class="eanum">${sa}</span><span class="eatot">/ ${TT}</span></div><div class="eatrk"><div class="eafill" style="width:${Math.max(2,ra*100)}%;background:${rcol(ra)}"></div></div></div>
+   <div class="eag st">${rows.map(r=>{const k=sb[r.tag]||0,q=k/Math.max(1,r.n);return `<div class="eas" style="opacity:1;transform:none"><div class="ean"><b>${icon(r.tag,'ico s')}<span>${esc(r.tag)}</span></b></div><div class="eact">${k} / ${r.n}</div><div class="eatrk"><div class="eafill" style="width:${Math.max(2,q*100)}%;background:${rcol(q)}"></div></div></div>`}).join('')}</div>`}
+  if(0)$('#mRows').innerHTML=rows.length?rows.map(r=>`<div class="mrow"><span class="ml">${icon(r.tag,'ico s')}${esc(r.tag)}</span><div class="mbar" title="${esc(r.tag)} : ${LVN.map((l,i)=>l+' '+r.c[i]).join(', ')} sur ${r.n} mots">${r.c.map((v,i)=>v?`<i style="width:${v/r.n*100}%;background:${MCOL[i]}"></i>`:'').join('')}</div><span class="muted" style="text-align:right">${r.c[2]+r.c[3]}/${r.n}</span></div>`).join(''):'<p class="muted">Rien encore dans cette famille.</p>';
   {const g2=settings.goalR||30,N=84,start=Date.now()-(N-1)*DAY,off=(new Date(start).getDay()+6)%7;let h='',d30=0,m30=0,goal30=0;
    for(let i=0;i<off;i++)h+='<i class="e"></i>';
    for(let i=0;i<N;i++){const t=start+i*DAY,x=L[dkey(t)]||{r:0},cls=x.r>=g2?'g':x.r?'s':'n',lab=new Date(t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
@@ -1980,7 +2038,7 @@ main>section:not([hidden]){animation:viewIn .45s var(--ease) both}
 .disc.vio .w{color:#e3b6ff}
 .kpi.vio b{color:var(--vio)}
 .lgl{color:var(--mute);font-weight:500}
-#rBtns{flex-wrap:wrap}#rBtns .btn.sit{flex-basis:100%;width:100%;display:flex;flex-direction:column;align-items:center;gap:2px;border-style:dashed;opacity:.85}#rBtns .btn.sit small{font-size:11px;font-weight:500;color:var(--mute)}
+#rBtns{flex-wrap:wrap}.eaw .endc{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 14px 16px}.eaw .endc .big{line-height:1.1}.eaw .endk{margin:12px 0}.eaw .kpi{background:var(--panel)}.ean b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bolt{width:.62em;height:1em;fill:var(--vio);flex:none}.hstk{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--mute);align-self:flex-start}.hstk b{font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}.hstk .bolt{width:13px;height:21px}.hstk em{font-style:normal;font-weight:800;color:var(--vio);font-size:15px;margin-left:2px}.eastk{display:inline-flex;align-items:center;gap:6px;margin-top:10px;color:var(--mute);font-size:14px}.eastk b{color:var(--ink);font-size:17px}.eastk .bolt{width:11px;height:18px}.eap1{font-weight:800;color:var(--vio);display:inline-block}.eatop{display:flex;justify-content:flex-end;min-height:40px;margin-bottom:-40px;position:relative;z-index:2}#eaTab{opacity:0;pointer-events:none;transform:translateY(-6px);transition:opacity .4s,transform .4s var(--ease)}#eaTab.on{opacity:1;pointer-events:auto;transform:none}.eam{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 16px 14px;margin-top:14px;text-align:left}.eal2{color:var(--mute);font-size:13px}.earow{display:flex;align-items:baseline;gap:10px;margin-top:2px}.eanum{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.eatot{color:var(--mute);font-size:15px}.eab{font-weight:800;font-size:22px;opacity:0}.eab.v,.eapl.v{color:var(--vio)}.eab.g,.eapl.g{color:var(--ok)}.eatrk{height:8px;border-radius:6px;background:#2a2e36;overflow:hidden;margin-top:10px}.eafill{height:100%;width:2%;border-radius:6px;background:var(--red);transition:width 1s var(--ease),background-color .4s}.eag{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;text-align:left}.eas{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:11px 12px 10px;opacity:0;transform:translateY(-24px) scale(.85)}.eag.st .eas{opacity:1;transform:none}.ean{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.ean b{font-size:14px;display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis}.eapl{font-weight:800;font-size:15px}.eact{color:var(--mute);font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}.eas .eatrk{height:6px;margin-top:8px}.easec{margin:22px 2px 0;font-size:13px;color:var(--mute);opacity:0;text-align:left}.eal{margin-top:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 12px;text-align:left}.eai{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--line)}.eai:last-child{border:0}.eai b{display:flex;align-items:center;gap:6px}.eai .eatrk{grid-column:1/-1;height:5px;margin-top:4px}.eai em{font-style:normal;color:var(--mute);font-size:13px}#rBtns .btn.sit{flex-basis:100%;width:100%;display:flex;flex-direction:column;align-items:center;gap:2px;border-style:dashed;opacity:.85}#rBtns .btn.sit small{font-size:11px;font-weight:500;color:var(--mute)}
 .qdef{font-size:14px;font-weight:400;color:var(--mute);margin-top:6px;line-height:1.4}
 .stt{font-size:13px;font-weight:600}.stt.su{color:#32d74b}.stt.vu{color:var(--mute)}.stt.ko{color:var(--acc)}
 .btn.su{border-color:#32d74b;color:#32d74b}
