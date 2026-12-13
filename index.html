@@ -38,6 +38,42 @@ textarea{min-height:64px;resize:vertical}
 
 </head>
 <body>
+<div id="splash" aria-hidden="true"><div class="sp-in"><div class="sp-t"><span class="sp-w">Lexique</span> <span class="sp-w sp-r">archi</span></div><div class="sp-l"></div><div class="sp-s">Vocabulaire d’architecture · FR / EN</div></div></div>
+<style>
+#splash{position:fixed;inset:0;z-index:9999;background:#0f1013;display:flex;align-items:center;justify-content:center;transition:opacity .55s cubic-bezier(.4,0,.2,1),transform .7s cubic-bezier(.4,0,.2,1)}
+#splash.out{opacity:0;transform:scale(1.06);pointer-events:none}
+.sp-in{text-align:center}
+.sp-t{font-size:clamp(38px,11vw,64px);font-weight:800;letter-spacing:-.03em;color:#e6e8ec;white-space:nowrap}
+.sp-w{display:inline-block;opacity:0;transform:translateY(26px);filter:blur(8px);animation:spw .9s cubic-bezier(.2,.9,.25,1) forwards}
+.sp-r{color:#ff453a;animation-delay:.18s}
+.sp-l{height:3px;width:0;margin:14px auto 0;border-radius:3px;background:#ff453a;animation:spl .7s .55s cubic-bezier(.2,.9,.25,1) forwards}
+.sp-s{margin-top:12px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#959dab;opacity:0;animation:spf .6s .8s ease forwards}
+@keyframes spw{to{opacity:1;transform:none;filter:none}}
+@keyframes spl{to{width:120px}}
+@keyframes spf{to{opacity:1}}
+/* entrée de l'accueil */
+.intro .top,.intro .nav,.intro #vHome .hm>*{opacity:0;transform:translateY(28px)}
+.intro-go .top,.intro-go .nav,.intro-go #vHome .hm>*{animation:inUp .75s cubic-bezier(.2,.9,.25,1) forwards}
+.intro-go .top{animation-delay:0s;transform:translateY(-16px)}
+.intro-go #vHome .hm>*:nth-child(1){animation-delay:.08s}
+.intro-go #vHome .hm>*:nth-child(2){animation-delay:.16s}
+.intro-go #vHome .hm>*:nth-child(3){animation-delay:.30s}
+.intro-go #vHome .hm>*:nth-child(4){animation-delay:.40s}
+.intro-go #vHome .hm>*:nth-child(5){animation-delay:.48s}
+.intro-go .nav{animation-delay:.55s}
+.intro-go #vHome .hring .rp{animation:ringIn 1.3s .35s cubic-bezier(.2,.9,.25,1) both}
+@keyframes inUp{to{opacity:1;transform:none}}
+@keyframes ringIn{from{stroke-dashoffset:var(--c)}to{stroke-dashoffset:var(--o)}}
+@media (prefers-reduced-motion:reduce){#splash{display:none}.intro .top,.intro .nav,.intro #vHome .hm>*{opacity:1!important;transform:none!important;animation:none!important}}
+</style>
+<script>
+(function(){const b=document.body,sp=document.getElementById('splash'),t0=Date.now();b.classList.add('intro');let done=false;
+  function go(){if(done)return;done=true;sp.classList.add('out');b.classList.add('intro-go');setTimeout(()=>{sp.remove();b.classList.remove('intro','intro-go')},1700)}
+  function ready(){setTimeout(go,Math.max(0,1700-(Date.now()-t0)))}
+  if(document.readyState==='complete')ready();else addEventListener('load',ready);
+  setTimeout(go,3200);sp.addEventListener('click',go);
+})();
+</script>
 
 <style>
 .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
