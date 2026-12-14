@@ -1269,7 +1269,7 @@ function markSu(p){p.su=1;p.seen=1;p.box=Math.max(p.box||0,5);delete p.miss;p.du
 function grade(p,good){if(good){p.streak=(p.streak||0)+1;p.box=Math.min((p.box||0)+1,IV.length-1);delete p.miss;if(p.su||p.streak>=3)markSu(p);else p.due=Date.now()+14*DAY}else{p.streak=0;p.su=0;p.box=0;p.miss=1;p.due=Date.now()}}
 function stateHtml(p,good){return p.su?'<span class="stt su">Su · revient dans environ 2 mois</span>':good?`<span class="stt vu">Vu · revient dans 2 semaines${p.streak?' · '+p.streak+'/3 bonnes réponses pour passer en Su':''}</span>`:'<span class="stt ko">À revoir</span>'}
 const LBL={en:'Anglais',fr:'Français'};
-const inAttrs='autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"';
+const inAttrs='autocapitalize="off" autocorrect="on" spellcheck="true" autocomplete="off"';
 
 /* ---------- révision ---------- */
 function startReview(f,o){
@@ -1360,12 +1360,12 @@ function nextItem(){
   if(cz){rv.mode='cloze';const m=$('#langF').value,k=m==='fr'?'fr':'en';$('#rMode').textContent='Phrase à trous · '+(k==='en'?'anglais':'français');$('#rStage').hidden=true;$('#rAsk').textContent='';
     $('#rForm').innerHTML=`<div class="cloze">${clozeHtml(p.ex[k])}</div><label for="r_${k}" class="sr" style="position:absolute;left:-9999px">Mot manquant</label><input type="text" id="r_${k}" data-k="${k}" ${inAttrs} enterkeyhint="done" placeholder="Le mot manquant">`;
     $('#rFb').innerHTML='';$('#rBtns').innerHTML='<button class="btn pri" data-act="check">Vérifier</button><button class="btn" data-act="reveal">Je ne sais pas</button><button class="btn" data-act="home">Quitter</button>';
-    $('#rForm input').focus({preventScroll:true});return}
+    return}
   if(p.kind==='qa'){$('#rMode').textContent='Question de raisonnement';
     $('#rStage').hidden=true;$('#rAsk').textContent=p.q;
     $('#rForm').innerHTML='<label for="r_qa">Ta réponse</label><textarea id="r_qa" rows="5" placeholder="Réponds avec tes mots, puis « Vérifier »."></textarea>';
     $('#rFb').innerHTML='';$('#rBtns').innerHTML='<button class="btn pri" data-act="check">Vérifier</button><button class="btn" data-act="reveal">Je ne sais pas</button><button class="btn" data-act="home">Quitter</button>';
-    $('#r_qa').focus({preventScroll:true});return;
+    return;
   }
   const tx=c.kind==='text'||p.kind==='text';let fl;
   $('#rStage').hidden=tx;if(!tx)stageView($('#rStage'),c,(sw,v)=>spotlight(c,p,sw,v));
@@ -1377,10 +1377,11 @@ function nextItem(){
   if(rv.o&&rv.o.day)$('#rMode').innerHTML=rv.o.phase==='test'?'<span class="vio">Révision des mots du jour</span>':'Révision · anciens mots';
   $('#rForm').innerHTML=fl.map(k=>`<label for="r_${k}">${LBL[k]}</label><input type="text" id="r_${k}" data-k="${k}" ${inAttrs} enterkeyhint="done">`).join('');
   $('#rFb').innerHTML='';$('#rBtns').innerHTML='<button class="btn pri" data-act="check">Vérifier</button><button class="btn" data-act="reveal">Je ne sais pas</button><button class="btn" data-act="home">Quitter</button>';
-  const f=$('#rForm input');if(f)f.focus({preventScroll:true});
+  document.querySelectorAll('#rForm input').forEach(i=>{i.lang=i.dataset.k==='en'?'en':'fr'});
 }
 function check(giveUp){
   if(rv.checked)return;{const it=item();if(it.p&&it.p.kind==='qa'){qaCheck(giveUp);return}}
+  if(!giveUp){const ins=[...document.querySelectorAll('#rForm input')];if(ins.length&&ins.every(i=>!i.value.trim())){document.activeElement&&document.activeElement.blur();toast('Écris ta réponse, ou touche « Je ne sais pas »');return}}
   rv.checked=true;fitRev();const {c,p}=item(),res=[];
   document.querySelectorAll('#rForm input').forEach(inp=>{const k=inp.dataset.k,v=giveUp?'ko':judge(inp.value,p[k],p[k+'S']);res.push([k,v]);inp.classList.add(v==='ko'?'ko':'ok');inp.readOnly=true});
   const good=res.every(r=>r[1]!=='ko');rv.prev={box:p.box||0,due:p.due||0};const isNew=!p.seen;p.seen=1;
@@ -1397,7 +1398,7 @@ function check(giveUp){
   $('#nextB').focus({preventScroll:true});
 }
 async function qaCheck(giveUp){
-  if(rv.checked)return;rv.checked=true;const {c,p}=item(),ta=$('#r_qa'),ans=(ta&&ta.value||'').trim();if(ta)ta.readOnly=true;
+  if(rv.checked)return;if(!giveUp&&!(($('#r_qa')||{}).value||'').trim()){document.activeElement&&document.activeElement.blur();toast('Écris ta réponse, ou touche « Je ne sais pas »');return}rv.checked=true;const {c,p}=item(),ta=$('#r_qa'),ans=(ta&&ta.value||'').trim();if(ta)ta.readOnly=true;
   rv.prev={box:p.box||0,due:p.due||0};const fb=$('#rFb');fb.innerHTML='';
   const model=()=>{const d=document.createElement('div');d.className='ans2';d.textContent='Réponse attendue : '+p.a;fb.appendChild(d)};
   const fin=good=>{rv.fin=null;const isNew=!p.seen;p.seen=1;grade(p,good);if(!good)p.lapse=(p.lapse||0)+1;persist(c);logAns(good,isNew);if(good)rv.ok++;else{rv.q.splice(Math.min(rv.i+4,rv.q.length),0,{cid:c.id,pid:p.id});rv.total++}
@@ -1493,6 +1494,7 @@ function freeInfo(){const n=allPoints($('#fCat').value).length;$('#fInfo').textC
 ['fCat','fAct'].forEach(id=>$('#'+id).addEventListener('change',freeInfo));
 function rEnter(){if(!rv.checked)check(false);else{rv.i++;rv.done++;nextItem()}}
 $('#rForm').addEventListener('submit',e=>{e.preventDefault();rEnter()});
+document.getElementById('vReview').addEventListener('pointerdown',e=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&!e.target.closest('input,textarea,button,[data-act]'))a.blur()});
 $('#rForm').addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.tagName==='TEXTAREA'&&!(e.metaKey||e.ctrlKey))return;e.preventDefault();const ins=[...document.querySelectorAll('#rForm input')],i=ins.indexOf(e.target);if(!rv.checked&&i>-1&&i<ins.length-1)ins[i+1].focus();else rEnter()}});
 
 /* ---------- décrire une image ---------- */
