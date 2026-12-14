@@ -364,9 +364,9 @@ details.help ol{padding-left:20px;color:var(--mute);font-size:14px}
     <div class="tbr"><button class="btn" data-act="ieClose">Fermer</button><b>Image</b><button class="btn pri" data-act="ieNext">Noms →</button></div>
     <div class="tools" role="toolbar" aria-label="Outils">
       <button class="tool" data-tool="crop" aria-pressed="false"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 1v15h15M1 6h15v15"/></svg>Recadrer</button>
-      <button class="tool" data-tool="poly" aria-pressed="true"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17L6 4l12 3-3 12z"/></svg>Polygone</button>
-      <button class="tool" data-tool="rect" aria-pressed="false"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="16" height="12" rx="1"/></svg>Rectangle</button>
       <button class="tool" data-tool="arrow" aria-pressed="false"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18L17 5M9 5h8v8"/></svg>Flèche</button>
+      <button class="tool" data-tool="rect" aria-pressed="false"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="16" height="12" rx="1"/></svg>Rectangle</button>
+      <button class="tool" data-tool="poly" aria-pressed="true"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 17L6 4l12 3-3 12z"/></svg>Polygone</button>
       <button class="tool" data-tool="pan" aria-pressed="false"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3l12 7-5 1.5L9.5 17z"/></svg>Sélection</button>
       <button class="tool" data-act="layers" id="lyBtn" aria-pressed="false"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M11 3l9 5-9 5-9-5z"/><path d="M2 12.5l9 5 9-5"/></svg>Calques</button>
       <span class="sep"></span>
@@ -723,6 +723,7 @@ const Hn=c=>1000*c.h/c.w;
 const crop=c=>c.crop||[0,0,1,1];
 function vb(c,cr){const H=Hn(c);return[cr[0]*1000,cr[1]*H,cr[2]*1000,cr[3]*H]}
 function U(c,q){return[q[0]*1000,q[1]*Hn(c)]}
+const isRect=p=>p.rect||(p.pts&&p.pts.length===4&&((p.pts[0][0]===p.pts[3][0]&&p.pts[1][0]===p.pts[2][0]&&p.pts[0][1]===p.pts[1][1]&&p.pts[2][1]===p.pts[3][1])));
 function pstr(c,pts){return pts.map(q=>{const u=U(c,q);return u[0].toFixed(1)+','+u[1].toFixed(1)}).join(' ')}
 function centroid(c,p){
   if(p.kind==='poly'){let x=0,y=0;for(const q of p.pts){x+=q[0];y+=q[1]}return U(c,[x/p.pts.length,y/p.pts.length])}
@@ -741,7 +742,7 @@ function shape(c,p,col,sw,num,sel){
   if(p.kind==='whole'||p.kind==='text')return '';
   let s='';
   if(p.kind==='poly'){
-    s=`<polygon points="${pstr(c,p.pts)}" fill="${col}" fill-opacity="${sel?.42:.3}" stroke="${col}" stroke-width="${sw*(sel?1.4:1)}" stroke-linejoin="round"/>`;
+    s=`<polygon points="${pstr(c,p.pts)}" fill="${isRect(p)?'none':col}" fill-opacity="${sel?.42:.3}" stroke="${col}" stroke-width="${sw*(sel?1.4:1)}" stroke-linejoin="round"/>`;
     if(sel)s+=p.pts.map(q=>{const u=U(c,q);return `<circle cx="${u[0]}" cy="${u[1]}" r="${sw*2.6}" fill="#fff" stroke="${col}" stroke-width="${sw}"/>`}).join('');
   }else if(p.kind==='arrow'){s=arrowSVG(c,p.a,col,sw*(sel?1.4:1))}
   else{const e=ellAttrs(c,p.a);s=`<ellipse cx="${e.cx}" cy="${e.cy}" rx="${e.rx}" ry="${e.ry}" fill="${col}" fill-opacity=".3" stroke="${col}" stroke-width="${sw}"/>`}
@@ -759,7 +760,7 @@ function spotlight(c,p,sw,v){
   if(isSolo(p))return '';
   const al=(settings.spot||0)/100,[x,y,w,h]=v,col=pcol(c,p),id='m'+Math.random().toString(36).slice(2,8);let hole='',hl='';
   for(const m of members(c,p)){
-    if(m.kind==='poly'){const P=pstr(c,m.pts);hole+=`<polygon points="${P}" fill="#000"/>`;hl+=`<polygon points="${P}" fill="${col}" fill-opacity="${al?0:.32}" stroke="#fff" stroke-width="${sw*2.2}" stroke-linejoin="round"/><polygon points="${P}" fill="none" stroke="${col}" stroke-width="${sw*1.1}" stroke-linejoin="round"/>`}
+    if(m.kind==='poly'){const P=pstr(c,m.pts);hole+=`<polygon points="${P}" fill="#000"/>`;hl+=`<polygon points="${P}" fill="${isRect(m)?'none':col}" fill-opacity="${al?0:.32}" stroke="#fff" stroke-width="${sw*2.2}" stroke-linejoin="round"/><polygon points="${P}" fill="none" stroke="${col}" stroke-width="${sw*1.1}" stroke-linejoin="round"/>`}
     else if(m.kind==='arrow'){const t=U(c,[m.a[2],m.a[3]]);hole+=`<circle cx="${t[0]}" cy="${t[1]}" r="${Math.min(w,h)*.12}" fill="#000"/>`;hl+=arrowSVG(c,m.a,col,sw*1.2)}
     else{const e=ellAttrs(c,m.a);hole+=`<ellipse cx="${e.cx}" cy="${e.cy}" rx="${e.rx}" ry="${e.ry}" fill="#000"/>`;hl+=`<ellipse cx="${e.cx}" cy="${e.cy}" rx="${e.rx}" ry="${e.ry}" fill="${col}" fill-opacity="${al?0:.32}" stroke="${col}" stroke-width="${sw*1.1}"/>`}
   }
@@ -1035,7 +1036,7 @@ function draw(){
   c.points.forEach(p=>{if(p.hidden||ie.sel===p.id)return;h+=shape(c,p,colOf(c,p),sw,0,false)});
   const s=selP();
   if(s&&s.kind!=='whole'){const col=colOf(c,s),i=c.points.indexOf(s);
-    if(s.kind==='poly')h+=`<polygon points="${pstr(c,s.pts)}" fill="#fff" fill-opacity=".45" stroke="#fff" stroke-width="${7*u}" stroke-linejoin="round"/><polygon points="${pstr(c,s.pts)}" fill="none" stroke="${col}" stroke-width="${2.5*u}" stroke-linejoin="round"/>`;
+    if(s.kind==='poly')h+=`<polygon points="${pstr(c,s.pts)}" fill="${isRect(s)?'none':'#fff'}" fill-opacity=".45" stroke="#fff" stroke-width="${7*u}" stroke-linejoin="round"/><polygon points="${pstr(c,s.pts)}" fill="none" stroke="${col}" stroke-width="${2.5*u}" stroke-linejoin="round"/>`;
     else if(s.kind==='arrow')h+=arrowSVG(c,s.a,'#fff',sw*2.4)+arrowSVG(c,s.a,col,sw);
     else{const e=ellAttrs(c,s.a);h+=`<ellipse cx="${e.cx}" cy="${e.cy}" rx="${e.rx}" ry="${e.ry}" fill="#fff" fill-opacity=".45" stroke="#fff" stroke-width="${7*u}"/><ellipse cx="${e.cx}" cy="${e.cy}" rx="${e.rx}" ry="${e.ry}" fill="none" stroke="${col}" stroke-width="${2.5*u}"/>`}
     for(const {q} of handles(s)){const P=U(c,q);h+=`<circle cx="${P[0]}" cy="${P[1]}" r="${7*u}" fill="#fff" stroke="${col}" stroke-width="${2.5*u}"/>`}}
@@ -1045,7 +1046,7 @@ function draw(){
     ie.poly.forEach((q,i)=>{const p=U(c,q);h+=`<circle cx="${p[0]}" cy="${p[1]}" r="${(i?5:9)*u}" fill="${i?col:'#fff'}" stroke="${i?'#fff':col}" stroke-width="${2*u}"/>`});
   }
   if(ie.ad)h+=arrowSVG(c,ie.ad,ie.col,sw);
-  if(ie.rd){const [a,b,cc,d]=ie.rd;h+=`<polygon points="${pstr(c,[[a,b],[cc,b],[cc,d],[a,d]])}" fill="${ie.col}" fill-opacity=".3" stroke="${ie.col}" stroke-width="${sw}"/>`}
+  if(ie.rd){const [a,b,cc,d]=ie.rd;h+=`<polygon points="${pstr(c,[[a,b],[cc,b],[cc,d],[a,d]])}" fill="none" stroke="${ie.col}" stroke-width="${sw}"/>`}
   if(ie.tool==='crop'&&ie.ce){
     const H=Hn(c),[x,y,w,hh]=ie.ce,X=x*1000,Y=y*H,Wd=w*1000,Hd=hh*H;
     h+=`<path d="M0 0H1000V${H}H0Z M${X} ${Y}v${Hd}h${Wd}v${-Hd}Z" fill="#000" fill-opacity=".58" fill-rule="evenodd"/>`;
@@ -1093,7 +1094,7 @@ function hit(n){const c=ie.c,p=U(c,n),tol=16*upx(),s=selP();if(s&&hitShape(s,p,t
 function pendOf(c){return c.pend&&PROG?PROG.terms.find(x=>x.id===c.pend):null}
 function newPoint(kind,geo){const color=ie.col||PAL[0];
   if(kind!=='whole'){const g=ie.c.points.find(q=>!isSolo(q)&&pcol(ie.c,q)===color);if(g){const o={id:gid('p'),kind,color,box:0,due:0};for(const k of GK)o[k]=k==='tags'?[...(g.tags||[])]:g[k];return Object.assign(o,geo)}}
-  const t=pendOf(ie.c);if(t){delete ie.c.pend;let keep={};for(const oc of Object.values(cards))if(oc.kind==='text'&&(oc.points||[]).some(q=>q.termId===t.id)){const op=oc.points.find(q=>q.termId===t.id);for(const k of ['box','due','seen','ex','lapse'])if(op[k]!==undefined)keep[k]=op[k];delete cards[oc.id];localDel(oc.id);if(col)col.doc(oc.id).delete().catch(()=>{})}return Object.assign(mkTermPoint(t,kind),keep,{color},geo)}return Object.assign({id:gid('p'),kind,tags:[],color,q:'',en:'',enS:'',fr:'',frS:'',def:'',src:store.get('lastSrc',''),box:0,due:0},geo)}
+  const t=pendOf(ie.c);if(t){delete ie.c.pend;let keep={};for(const oc of Object.values(cards))if(oc.kind==='text'&&(oc.points||[]).some(q=>q.termId===t.id)){const op=oc.points.find(q=>q.termId===t.id);for(const k of ['box','due','seen','ex','lapse','su','streak','miss','seenAt','revAt'])if(op[k]!==undefined)keep[k]=op[k];delete cards[oc.id];localDel(oc.id);if(col)col.doc(oc.id).delete().catch(()=>{})}return Object.assign(mkTermPoint(t,kind),keep,{color},geo)}return Object.assign({id:gid('p'),kind,tags:[],color,q:'',en:'',enS:'',fr:'',frS:'',def:'',src:store.get('lastSrc',''),box:0,due:0},geo)}
 function closePoly(){pushHist();ie.c.points.push(newPoint('poly',{pts:ie.poly.map(q=>[+q[0].toFixed(5),+q[1].toFixed(5)])}));ie.poly=null;refresh();toast('Zone ajoutée. Dessine la suivante ou passe aux noms.')}
 const vp=$('#vp');
 vp.addEventListener('pointerdown',e=>{
@@ -1167,7 +1168,7 @@ function endPtr(e){
   }else if(g.type==='rect'){
     if(!g.moved){if(ie.sel){ie.sel=null;refresh()}else if(g.hit){ie.sel=g.hit.id;refresh()}return}
     const r=ie.rd;ie.rd=null;
-    if(r&&Math.abs(r[2]-r[0])>.01&&Math.abs(r[3]-r[1])>.01){const x0=r5(Math.min(r[0],r[2])),x1=r5(Math.max(r[0],r[2])),y0=r5(Math.min(r[1],r[3])),y1=r5(Math.max(r[1],r[3]));pushHist();ie.c.points.push(newPoint('poly',{pts:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]}));refresh();toast('Rectangle ajouté')}else drawSoon();
+    if(r&&Math.abs(r[2]-r[0])>.01&&Math.abs(r[3]-r[1])>.01){const x0=r5(Math.min(r[0],r[2])),x1=r5(Math.max(r[0],r[2])),y0=r5(Math.min(r[1],r[3])),y1=r5(Math.max(r[1],r[3]));pushHist();ie.c.points.push(newPoint('poly',{pts:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],rect:1}));refresh();toast('Rectangle ajouté')}else drawSoon();
   }else if(g.type==='arrow'){
     if(!g.moved&&ie.sel){ie.sel=null;refresh();return}
     if(!g.moved&&g.hit){ie.sel=g.hit.id;refresh();return}
