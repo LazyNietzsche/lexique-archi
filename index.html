@@ -1354,7 +1354,7 @@ function nextItem(){
     rv.mode='disc';$('#rMode').innerHTML='<span class="vio">Nouveau mot</span>';const tx=c.kind==='text'||p.kind==='text';$('#rStage').hidden=tx;
     if(!tx)stageView($('#rStage'),c,(sw,v)=>spotlight(c,p,sw,v));$('#rAsk').textContent='';
     $('#rForm').innerHTML=`<div class="disc${dayNew?' vio':''}"><div class="w">${esc(p.en||'')}${spk(p.en,'en')}</div><div class="f">${esc(p.fr||'')}${spk(p.fr,'fr')}</div>${p.enS||p.frS?`<div class="s">${esc([p.enS,p.frS].filter(Boolean).join(' · '))}</div>`:''}${p.def?`<p>${esc(p.def)}</p>`:''}</div>`;
-    $('#rFb').innerHTML='';$('#rBtns').innerHTML='<button class="btn pri" data-act="discOk" id="nextB">Je retiens · suivant</button><button class="btn su" data-act="discKnown">Su · je le connais</button>'+imgBtn(c,p)+'<button class="btn" data-act="home">Quitter</button>';
+    $('#rFb').innerHTML='';$('#rBtns').innerHTML='<button class="btn pri" data-act="discOk" id="nextB">Je retiens · suivant</button><button class="btn su" data-act="discKnown">Su · je le connais</button>'+imgBtn(c,p)+(c.kind!=='text'&&p.kind!=='text'?'<button class="btn" data-act="rEdit">Modifier l’image</button>':'')+(rv.i>0?'<button class="btn" data-act="discPrev">← Mot précédent</button>':'')+'<button class="btn" data-act="home">Quitter</button>';
     $('#nextB').focus({preventScroll:true});return}
   const cz=rv.o&&rv.o.act==='cloze'?!!p.ex:(p.ex&&(p.box||0)>=2&&p.kind!=='qa'&&Math.random()<(settings.cloze??0.15));
   if(cz){rv.mode='cloze';const m=$('#langF').value,k=m==='fr'?'fr':'en';$('#rMode').textContent='Phrase à trous · '+(k==='en'?'anglais':'français');$('#rStage').hidden=true;$('#rAsk').textContent='';
@@ -1760,6 +1760,8 @@ document.addEventListener('click',e=>{
     case'freeGo':startReview($('#fCat').value,{act:$('#fAct').value==='all'?'':$('#fAct').value,scope:$('#fScope').value,max:+$('#fMax').value});break;
     case'dash':openDash();break;
     case'mFam':dashFam=t.dataset.f;openDash();break;
+    case'discPrev':if(rv.i>0){rv.i--;rv.done=Math.max(0,rv.done-1);runSave();nextItem()}break;
+    case'rEdit':{const {c,p}=item();if(!c||c.kind==='text')break;ret={v:'rev',tid:p.termId||null};store.set('ret',JSON.stringify(ret));openIe(c)}break;
     case'rImg':{const {c,p}=item();if(!p||!p.termId)break;const tm=PROG.terms.find(x=>x.id===p.termId);if(!tm)break;if(!p.seen){p.seen=1;persist(c)}ret={v:'rev',tid:tm.id};store.set('ret',JSON.stringify(ret));openWeb(tm)}break;
     case'cpk':linkTerm(t.dataset.pid,t.dataset.tid);break;
     case'speak':e.preventDefault();speak(t.dataset.t,t.dataset.l);break;
