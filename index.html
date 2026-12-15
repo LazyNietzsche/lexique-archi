@@ -1761,7 +1761,7 @@ document.addEventListener('click',e=>{
     case'dash':openDash();break;
     case'mFam':dashFam=t.dataset.f;openDash();break;
     case'discPrev':if(rv.i>0){rv.i--;rv.done=Math.max(0,rv.done-1);runSave();nextItem()}break;
-    case'rEdit':{const {c,p}=item();if(!c||c.kind==='text')break;ret={v:'rev',tid:p.termId||null};store.set('ret',JSON.stringify(ret));openIe(c)}break;
+    case'rEdit':{const {c,p}=item();if(!c||c.kind==='text')break;ret={v:'rev',tid:p.termId||null};store.set('ret',JSON.stringify(ret));openIe(c);{const k=pcol(c,p);if(k){ie.col=k;refresh()}}}break;
     case'rImg':{const {c,p}=item();if(!p||!p.termId)break;const tm=PROG.terms.find(x=>x.id===p.termId);if(!tm)break;if(!p.seen){p.seen=1;persist(c)}ret={v:'rev',tid:tm.id};store.set('ret',JSON.stringify(ret));openWeb(tm)}break;
     case'cpk':linkTerm(t.dataset.pid,t.dataset.tid);break;
     case'speak':e.preventDefault();speak(t.dataset.t,t.dataset.l);break;
