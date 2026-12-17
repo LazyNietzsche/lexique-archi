@@ -580,7 +580,7 @@ function openCours(){if(!PROG){toast('Chargement…');return}
   show('vCours')}
 $('#vQ').addEventListener('input',e=>{voc.q=e.target.value.trim();renderVoc(false)});
 $('#coSel').addEventListener('change',e=>{const d=+e.target.value;if(d)learnDay(d)});
-function refOf(tid){const c=termCard(tid),p=c&&c.points.find(x=>x.termId===tid);if(!p)return null;const L=leaders(c).find(l=>members(c,l).includes(p))||p;return{cid:c.id,pid:L.id,tid}}
+function refOf(tid){let c=termCard(tid);if(!c&&tid&&(cardsReady||Object.keys(cards).length>30)&&PROG){const t=PROG.terms.find(x=>x.id===tid);if(t)c=textCard(t)}const p=c&&c.points.find(x=>x.termId===tid);if(!p)return null;const L=leaders(c).find(l=>members(c,l).includes(p))||p;return{cid:c.id,pid:L.id,tid}}
 function pOf(r){const c=cards[r.cid];let p=c&&(c.points||[]).find(x=>x.id===r.pid);if(!p&&r.tid){const n=refOf(r.tid);if(n){r.cid=n.cid;r.pid=n.pid;p=pOf(n)}}return p}
 function runSave(){if(!rv||!rv.o||!rv.o.day)return;settings.run={d:rv.o.day,o:rv.o,q:rv.q,i:rv.i};saveSettings()}
 function learnDay(d){if(!PROG)return;d=d||settings.day;
@@ -1004,6 +1004,7 @@ const BIN='<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-wid
 function openIe(c){
   cur=c;c.points.forEach((p,i)=>{if(!p.color)p.color=PAL[i%PAL.length]});
   ie={c,col:PAL.find(k=>!c.points.some(p=>!isSolo(p)&&pcol(c,p)===k))||PAL[0],tool:'poly',s:1,tx:0,ty:0,bw:0,bh:0,poly:null,sel:null,g:null,pinch:null,ptrs:new Map(),hist:[],ce:null,ad:null,lp:store.get('lp','0')==='1'};
+  ie.snap={};for(const p of c.points)if(p.termId&&!ie.snap[p.termId])ie.snap[p.termId]=JSON.parse(JSON.stringify(p));
   overlay('ie');$('#lp').hidden=!ie.lp;$('#lyBtn').setAttribute('aria-pressed',String(ie.lp));setTool('poly');
 }
 function pushHist(){ie.hist.push(JSON.stringify({points:ie.c.points,crop:ie.c.crop}));if(ie.hist.length>80)ie.hist.shift()}
@@ -1211,6 +1212,7 @@ function layerAct(a,pid){
 }
 window.addEventListener('resize',()=>{if(ie&&!$('#ie').hidden)layout()});
 function leaveIe(){if(ie.tool==='crop')commitCrop();if(ie.poly&&ie.poly.length>=3)closePoly();ie.poly=null;const c=ie.c;
+  for(const [tid,old] of Object.entries(ie.snap||{}))if(!c.points.some(p=>p.termId===tid)){const w=Object.assign({},old,{id:gid('p'),kind:'whole'});delete w.pts;delete w.a;delete w.parent;c.points.push(w)}
   if(!c.points.some(p=>p.kind!=='whole')){if(!c.points.length)c.points.push(newPoint('whole',{}))}
   else c.points=c.points.filter(p=>p.kind!=='whole'||named(p));
   persist(c)}
@@ -1767,7 +1769,7 @@ document.addEventListener('click',e=>{
     case'freeGo':startReview($('#fCat').value,{act:$('#fAct').value==='all'?'':$('#fAct').value,scope:$('#fScope').value,max:+$('#fMax').value});break;
     case'dash':openDash();break;
     case'mFam':dashFam=t.dataset.f;openDash();break;
-    case'discPrev':if(rv.i>0){rv.i--;rv.done=Math.max(0,rv.done-1);runSave();nextItem()}break;
+    case'discPrev':{let k=rv.i-1;while(k>=0&&!pOf(rv.q[k]))k--;if(k>=0){rv.i=k;rv.done=Math.max(0,rv.done-1);runSave();nextItem()}else toast('C’est le premier mot du jour')}break;
     case'rEdit':{const {c,p}=item();if(!c||c.kind==='text')break;ret={v:'rev',tid:p.termId||null};store.set('ret',JSON.stringify(ret));openIe(c);{const k=pcol(c,p);if(k){ie.col=k;refresh()}}}break;
     case'rImg':{const {c,p}=item();if(!p||!p.termId)break;const tm=PROG.terms.find(x=>x.id===p.termId);if(!tm)break;if(!p.seen){p.seen=1;persist(c)}ret={v:'rev',tid:tm.id};store.set('ret',JSON.stringify(ret));openWeb(tm)}break;
     case'cpk':linkTerm(t.dataset.pid,t.dataset.tid);break;
