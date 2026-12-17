@@ -121,7 +121,7 @@ details.help ol{padding-left:20px;color:var(--mute);font-size:14px}
 @media(max-width:420px){.filters{grid-template-columns:1fr}}
 </style>
 <section id="vHome">
-  <div class="hm" id="hm"><div class="hstk" id="hStk"></div><div class="bday" id="bDay"><div class="bdt" id="bDayT"></div><svg class="bhouse" viewBox="0 0 140 110" aria-hidden="true"><path d="M8 58L70 10l62 48" fill="none" stroke="currentColor" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="M24 50v60h92V50" fill="currentColor" opacity=".55"/><rect x="40" y="72" width="22" height="38" rx="2" fill="currentColor" opacity=".9"/><rect x="82" y="72" width="20" height="16" rx="2" fill="currentColor" opacity=".9"/></svg><button class="btn bgo" data-act="learn" id="goBtn">Continuer</button></div><div class="bq"><div class="hmini" id="hRev"></div><button class="btn vio3 bqb" data-act="sess" id="revBtn">Réviser</button></div><div class="hring" id="ring" hidden></div><div class="pwrap"><div class="path" id="hPath" aria-label="Parcours des jours"></div></div><div class="gcard" id="hHardC" hidden><h3><span class="rdot"></span>Mots difficiles <small>les plus ratés</small></h3><div id="hHard"></div><button class="btn vio3" data-act="hardRev" data-n="3" id="hHardB">Réviser ces mots</button></div><div class="gcard" id="hSitC"><h3><span class="sdot"></span>Situations réelles <small id="hSitN"></small></h3><div id="hSit"></div><button class="btn sall" data-act="sess" id="hSitAll" hidden>Voir toutes les situations</button></div></div>
+  <div class="hm" id="hm"><div class="hstk" id="hStk"></div><div class="bday" id="bDay"><div class="bdt" id="bDayT"></div><svg class="bhouse" viewBox="0 0 140 110" aria-hidden="true"><path d="M8 58L70 10l62 48" fill="none" stroke="currentColor" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="M24 50v60h92V50" fill="currentColor" opacity=".55"/><rect x="40" y="72" width="22" height="38" rx="2" fill="currentColor" opacity=".9"/><rect x="82" y="72" width="20" height="16" rx="2" fill="currentColor" opacity=".9"/></svg><button class="btn bgo" data-act="learn" id="goBtn">Continuer</button></div><div class="bq"><div class="hmini" id="hRev"></div><button class="btn vio3 bqb" data-act="sess" id="revBtn">Réviser</button></div><div class="hring" id="ring" hidden></div><div class="gcard" id="hHardC" hidden><h3><span class="rdot"></span>Mots difficiles <small>les plus ratés</small></h3><div id="hHard"></div><button class="btn vio3" data-act="hardRev" data-n="3" id="hHardB">Réviser ces mots</button></div><div class="gcard" id="hSitC"><h3><span class="sdot"></span>Situations réelles <small id="hSitN"></small></h3><div id="hSit"></div><button class="btn sall" data-act="sess" id="hSitAll" hidden>Voir toutes les situations</button></div><div class="pwrap"><div class="path" id="hPath" aria-label="Parcours des jours"></div></div><button class="pjump" id="pJump" data-act="pJump" hidden></button></div>
   <div hidden><span id="tdTitle"></span><b id="kStreak"></b><b id="dueN"></b><span id="dueTxt"></span><b id="kNew"></b><span id="kNewL"></span><span id="tdHelp"></span><span id="totTxt"></span></div>
   <input type="file" id="fileIn" accept="image/*" hidden>
   <input type="hidden" id="deckF" value="">
@@ -1508,15 +1508,11 @@ function pathLayout(W){const cx=Math.round(W/2),ROW=96,items=[],days=[],sits=sit
   return{W,H:y+60,cx,items,days}}
 function pathBg(L){let n=7;const rnd=()=>(n=(n*16807)%2147483647)/2147483647;const {W,H,cx,items,days}=L;
   const rivers=days.filter((x,i)=>i%45===9&&!items.some(q=>q.k==='sit'&&q.a===x)).map(x=>x.y+48);
-  let g=`<defs><linearGradient id="pgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c3424"/><stop offset="1" stop-color="#16291d"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#pgr)"/>`;
-  for(let y=0;y<H;y+=180)g+=`<ellipse cx="${(rnd()*W).toFixed(0)}" cy="${(y+rnd()*120).toFixed(0)}" rx="${(90+rnd()*80).toFixed(0)}" ry="${(40+rnd()*30).toFixed(0)}" fill="#20402b" opacity=".7"/>`;
-  for(const ry of rivers)g+=`<path d="M-10 ${ry-30} C ${W*.25} ${ry+30}, ${W*.55} ${ry-50}, ${W+10} ${ry+10} L ${W+10} ${ry+42} C ${W*.55} ${ry-14}, ${W*.25} ${ry+66}, -10 ${ry+6}Z" fill="#1d4a63"/><path d="M${W*.15} ${ry+10} q20 -6 40 0 M${W*.62} ${ry-8} q18 -6 36 0" stroke="#3b7fa3" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  const PUT=[];const put=(y0,y1,str)=>PUT.push([y0,y1,str]);let g='';
+  for(let y=0;y<H;y+=180){const ex=rnd()*W,ey=y+rnd()*120,erx=90+rnd()*80,ery=40+rnd()*30;put(ey-ery,ey+ery,`<ellipse cx="${ex.toFixed(0)}" cy="${ey.toFixed(0)}" rx="${erx.toFixed(0)}" ry="${ery.toFixed(0)}" fill="#20402b" opacity=".7"/>`)}
+  for(const ry of rivers)put(ry-60,ry+70,`<path d="M-10 ${ry-30} C ${W*.25} ${ry+30}, ${W*.55} ${ry-50}, ${W+10} ${ry+10} L ${W+10} ${ry+42} C ${W*.55} ${ry-14}, ${W*.25} ${ry+66}, -10 ${ry+6}Z" fill="#1d4a63"/><path d="M${W*.15} ${ry+10} q20 -6 40 0 M${W*.62} ${ry-8} q18 -6 36 0" stroke="#3b7fa3" stroke-width="3" fill="none" stroke-linecap="round"/>`);
   const DIRT=d=>`<path d="${d}" fill="none" stroke="#3a3326" stroke-width="32" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4a4130" stroke-width="22" stroke-linecap="round"/>`;
-  for(const it of items)if(it.k==='sit'){const lk=!sitOpen(it.s)||pathAnim===it.s.id;
-    g+=lk?`<path d="${it.d}" fill="none" stroke="#2c2f35" stroke-width="32" stroke-linecap="round"/><path d="${it.d}" fill="none" stroke="#454952" stroke-width="22" stroke-linecap="round"/>`:DIRT(it.d);
-    if(pathAnim===it.s.id)g+=`<mask id="mk_${it.s.id}" maskUnits="userSpaceOnUse"><path id="mkp_${it.s.id}" d="${it.d}" fill="none" stroke="#fff" stroke-width="40" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1"/></mask><g mask="url(#mk_${it.s.id})">${DIRT(it.d)}</g>`}
-  g+=`<path d="M ${cx} ${days[0].y-30} V ${days[days.length-1].y+30}" fill="none" stroke="#3a3326" stroke-width="40" stroke-linecap="round"/><path d="M ${cx} ${days[0].y-30} V ${days[days.length-1].y+30}" fill="none" stroke="#4a4130" stroke-width="28" stroke-linecap="round"/>`;
-  for(const ry of rivers)g+=`<rect x="${cx-26}" y="${ry-8}" width="52" height="34" rx="4" fill="#6b4a2b"/><path d="M${cx-26} ${ry-4}h52M${cx-26} ${ry+22}h52" stroke="#8a6238" stroke-width="4"/>`;
+  for(const ry of rivers)put(ry-10,ry+30,`<rect x="${cx-26}" y="${ry-8}" width="52" height="34" rx="4" fill="#6b4a2b"/><path d="M${cx-26} ${ry-4}h52M${cx-26} ${ry+22}h52" stroke="#8a6238" stroke-width="4"/>`);
   /* décor */
   const busy=[];for(const x of days)busy.push([x.x,x.y,62]);for(const it of items)if(it.k==='sit'){busy.push([it.x,it.y,52]);for(const p of it.pts)busy.push([p[0],p[1],18])}
   const units=items.filter(x=>x.k==='unit').map(x=>x.y);
@@ -1530,7 +1526,7 @@ function pathBg(L){let n=7;const rnd=()=>(n=(n*16807)%2147483647)/2147483647;con
   for(let t=0;t<H/7;t++){const x=rnd()<.5?rnd()*34:W-rnd()*34,y=20+rnd()*(H-40);if(!free(x,y,16)||clash(x,y,10))continue;add({x,y,r:16,kind:rnd()<.5?'pine':'tree',h:rnd()})}
   deco.sort((a,b)=>a.y-b.y);
   const ROOF=[['#ff7b5c','#d9533a','#b8412b'],['#c77dff','#9b4fd6','#7a35b0'],['#ffb347','#e08a1e','#b86c12'],['#6fb3e0','#4a8cbd','#356d96']],F=v=>v.toFixed(1);
-  for(const o of deco){const {x,y,h}=o;
+  for(const o of deco){const {x,y,h}=o;g='';
     if(o.kind==='tree'){const s=.9+h*.4,r=17*s,c=h<.5?['#2f7d3c','#45a050','#6cc163']:['#2a7036','#3f9349','#5fb35a'];
       g+=`<ellipse cx="${F(x+7*s)}" cy="${F(y+9*s)}" rx="${F(r*1.05)}" ry="${F(r*.55)}" fill="#0f1d14" opacity=".55"/><rect x="${F(x-3*s)}" y="${F(y)}" width="${F(6*s)}" height="${F(9*s)}" rx="${F(2*s)}" fill="#6b4528"/><circle cx="${F(x)}" cy="${F(y-r*.55)}" r="${F(r)}" fill="${c[0]}"/><circle cx="${F(x-r*.16)}" cy="${F(y-r*.72)}" r="${F(r*.82)}" fill="${c[1]}"/><ellipse cx="${F(x-r*.36)}" cy="${F(y-r*1.02)}" rx="${F(r*.4)}" ry="${F(r*.3)}" fill="${c[2]}" transform="rotate(-25 ${F(x-r*.36)} ${F(y-r*1.02)})"/>`}
     else if(o.kind==='pine'){const s=.85+h*.4;g+=`<ellipse cx="${F(x+6*s)}" cy="${F(y+7*s)}" rx="${F(13*s)}" ry="${F(6*s)}" fill="#0f1d14" opacity=".55"/><rect x="${F(x-2.5*s)}" y="${F(y)}" width="${F(5*s)}" height="${F(7*s)}" fill="#5a3a22"/>`;
@@ -1540,13 +1536,32 @@ function pathBg(L){let n=7;const rnd=()=>(n=(n*16807)%2147483647)/2147483647;con
       g+=`<polygon points="${P([[L-ov,yt+2*k],[x,ap-1],[x,ap-D],[L-ov,yt-D+2*k]])}" fill="${r1}" stroke="${r1}" stroke-width="2.4" stroke-linejoin="round"/><polygon points="${P([[R+ov,yt+2*k],[x,ap-1],[x,ap-D],[R+ov,yt-D+2*k]])}" fill="${r2}" stroke="${r2}" stroke-width="2.4" stroke-linejoin="round"/><path d="M${F(L-ov)} ${F(yt+2*k)} L${F(x)} ${F(ap-1)} L${F(R+ov)} ${F(yt+2*k)}" fill="none" stroke="${r3}" stroke-width="${F(3*k)}" stroke-linejoin="round" stroke-linecap="round"/><path d="M${F(x)} ${F(ap-1)} V${F(ap-D)}" stroke="${r3}" stroke-width="${F(2.4*k)}" stroke-linecap="round"/>`;
       for(let t=1;t<4;t++){const f=t/4;g+=`<path d="M${F(L-ov+(x-L+ov)*.12)} ${F(yt+2*k-D*f+(ap-yt)*.12)} L${F(x-(x-L)*.06)} ${F(ap-D*f+1)}" stroke="#fff" stroke-opacity=".16" stroke-width="${F(1.4*k)}" stroke-linecap="round"/>`}
       const qx=x+w*.24,qy=ap-D*.45+rh*.42;g+=`<rect x="${F(qx-3.5*k)}" y="${F(qy-9*k)}" width="${F(7*k)}" height="${F(9*k)}" rx="${F(k)}" fill="#a89580"/><rect x="${F(qx)}" y="${F(qy-9*k)}" width="${F(3.5*k)}" height="${F(9*k)}" fill="#8a7864"/><rect x="${F(qx-4.5*k)}" y="${F(qy-11*k)}" width="${F(9*k)}" height="${F(3*k)}" rx="${F(1.2*k)}" fill="#6f6152"/>`}
-    else g+=`<ellipse cx="${F(x+4)}" cy="${F(y+5)}" rx="13" ry="5" fill="#0f1d14" opacity=".5"/><circle cx="${F(x+4)}" cy="${F(y-2)}" r="8" fill="#2a7036"/><circle cx="${F(x-5)}" cy="${F(y-1)}" r="7" fill="#3f9349"/><circle cx="${F(x-1)}" cy="${F(y-6)}" r="6" fill="#5fb35a"/>`}
-  return g}
+    else g+=`<ellipse cx="${F(x+4)}" cy="${F(y+5)}" rx="13" ry="5" fill="#0f1d14" opacity=".5"/><circle cx="${F(x+4)}" cy="${F(y-2)}" r="8" fill="#2a7036"/><circle cx="${F(x-5)}" cy="${F(y-1)}" r="7" fill="#3f9349"/><circle cx="${F(x-1)}" cy="${F(y-6)}" r="6" fill="#5fb35a"/>`;
+    put(y-75,y+35,g)}
+  return PUT}
+const PCH=900;
+function pathChunk(L,c){const {W,cx,items,days}=L,y0=c*PCH,y1=y0+PCH;let g=`<rect x="0" y="${y0}" width="${W}" height="${PCH}" fill="#1a2f21"/>`;
+  for(const p of L.put)if(p[1]>=y0&&p[0]<=y1&&p[2].startsWith('<ellipse cx')&&p[2].includes('#20402b'))g+=p[2];
+  for(const p of L.put)if(p[1]>=y0&&p[0]<=y1&&p[2].startsWith('<path d="M-10'))g+=p[2];
+  const DIRT=d=>`<path d="${d}" fill="none" stroke="#3a3326" stroke-width="32" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4a4130" stroke-width="22" stroke-linecap="round"/>`;
+  for(const it of items)if(it.k==='sit'){const ys=it.pts.map(p=>p[1]);if(Math.max(...ys)+40<y0||Math.min(...ys)-40>y1)continue;const lk=!sitOpen(it.s)||pathAnim===it.s.id;
+    g+=lk?`<path d="${it.d}" fill="none" stroke="#2c2f35" stroke-width="32" stroke-linecap="round"/><path d="${it.d}" fill="none" stroke="#454952" stroke-width="22" stroke-linecap="round"/>`:DIRT(it.d);
+    if(pathAnim===it.s.id)g+=`<mask id="mk_${it.s.id}_${c}" maskUnits="userSpaceOnUse"><path class="mkp_${it.s.id}" d="${it.d}" fill="none" stroke="#fff" stroke-width="40" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1"/></mask><g mask="url(#mk_${it.s.id}_${c})">${DIRT(it.d)}</g>`}
+  const a=Math.max(days[0].y-30,y0-30),b=Math.min(days[days.length-1].y+30,y1+30);
+  if(b>a)g+=`<path d="M ${cx} ${a} V ${b}" fill="none" stroke="#3a3326" stroke-width="40"/><path d="M ${cx} ${a} V ${b}" fill="none" stroke="#4a4130" stroke-width="28"/>`;
+  for(const p of L.put)if(p[1]>=y0&&p[0]<=y1&&!(p[2].startsWith('<ellipse cx')&&p[2].includes('#20402b'))&&!p[2].startsWith('<path d="M-10'))g+=p[2];
+  return `<svg viewBox="0 ${y0} ${W} ${PCH}" width="${W}" height="${PCH}">${g}</svg>`}
+let pathIO=null;
+function pathMount(){if(pathIO)pathIO.disconnect();pathIO=new IntersectionObserver(es=>{for(const e of es){const el=e.target,c=+el.dataset.c;if(e.isIntersecting){if(!el.firstChild&&pathL)el.innerHTML=pathChunk(pathL,c)}else if(el.firstChild)el.innerHTML=''}},{rootMargin:'1400px 0px'});document.querySelectorAll('#hPath .pchunk').forEach(x=>pathIO.observe(x))}
+
+let pathJIO=null;
+function pathJumpWatch(){const n=$('#hPath .pn.cur')||$('#hPath .pn.lock'),b=$('#pJump');if(!b)return;if(pathJIO)pathJIO.disconnect();if(!n){b.hidden=true;return}
+  b.textContent='Jour '+settings.day;pathJIO=new IntersectionObserver(es=>{for(const e of es){const vis=e.isIntersecting,home=!$('#vHome').hidden;b.hidden=vis||!home;b.classList.toggle('up',e.boundingClientRect.top<0)}});pathJIO.observe(n)}
 function pathNodeState(x,cur){const st=dayState(x.d);let k=st.done?'done':x.d===cur?'cur':st.seen?'part':x.d<cur?'miss':'lock';return{k,st}}
 function renderPath(){const el=$('#hPath');if(!el||!PROG||!PROG.days.length)return;const w=el.parentElement,W=Math.round(w.clientWidth||Math.min(innerWidth-32,560));if(W<200)return;
   const sits=sitList();if(sits.length&&settings.sitV!==2){settings.sitSeen=sits.filter(sitOpen).map(s=>s.id);settings.sitV=2;saveSettings()}
   const key=W+'|'+PROG.days.length+'|'+sits.map(s=>sitOpen(s)?1:0).join('')+'|'+pathAnim;
-  if(!pathL||pathL.key!==key){pathL=pathLayout(W);pathL.key=key;el.style.height=pathL.H+'px';el.innerHTML=`<svg class="pbg" viewBox="0 0 ${W} ${pathL.H}" width="${W}" height="${pathL.H}" aria-hidden="true">${pathBg(pathL)}</svg><div class="pnodes" id="hPN"></div>`}
+  if(!pathL||pathL.key!==key){pathL=pathLayout(W);pathL.key=key;pathL.put=pathBg(pathL);el.style.height=pathL.H+'px';const n=Math.ceil(pathL.H/PCH);let ch='';for(let c=0;c<n;c++)ch+=`<div class="pchunk" data-c="${c}" style="top:${c*PCH}px;height:${PCH}px" aria-hidden="true"></div>`;el.innerHTML=ch+`<div class="pnodes" id="hPN"></div>`;pathMount()}
   const cur=settings.day;let h='';
   for(const it of pathL.items){
     if(it.k==='unit')h+=`<div class="punit" style="top:${it.y}px"><span>Unité ${it.n}</span><b>${esc(it.name)}</b></div>`;
@@ -1559,8 +1574,8 @@ function renderPath(){const el=$('#hPath');if(!el||!PROG||!PROG.days.length)retu
       h+=`<button class="sn ${st}" id="sn_${s.id}" style="left:${it.x}px;top:${it.y}px" data-act="pSit" data-s="${s.id}" aria-label="Situation réelle : ${esc(s.t)}${st==='lock'?', verrouillée':''}">${SCHAT}</button><span class="sl ${st}" id="sl_${s.id}" style="left:${it.x}px;top:${it.y+36}px">${esc(s.where)}</span>`;
       if(pathOpen===s.id)h+=sitBubble(s,st,it.y)}}
   $('#hPN').innerHTML=h;
-  if(!el._init&&!pathOpen){el._init=1;requestAnimationFrame(()=>{const n=el.querySelector('.pn.cur')||el.querySelector('.pn.lock');if(n&&w.clientHeight)w.scrollTop=Math.max(0,parseFloat(n.style.top)-w.clientHeight*.42)})}
-  const nw=sits.length&&settings.sitV===2&&sits.find(s=>sitOpen(s)&&!settings.sitSeen.includes(s.id));if(nw&&!pathAnim)setTimeout(()=>{if(!$('#vHome').hidden&&!pathAnim&&w.clientHeight)sitUnlock(nw)},500)}
+  pathJumpWatch();
+  const nw=sits.length&&settings.sitV===2&&sits.find(s=>sitOpen(s)&&!settings.sitSeen.includes(s.id));if(nw&&!pathAnim)setTimeout(()=>{if(!$('#vHome').hidden&&!pathAnim)sitUnlock(nw)},500)}
 function pathBubble(x,k,st,y){const th=x.theme||'',ws=PROG.terms.filter(t=>t.d===x.d).map(t=>t.fr).filter(Boolean);
   const stt={done:['ok','Terminé ✓'],cur:['vio',st.seen?`En cours · ${st.seen}/${st.n}`:'Jour en cours'],part:['org',`Commencé · ${st.seen}/${st.n}`],miss:['red',`Pas terminé · ${st.seen}/${st.n}`],lock:['mut','À venir']}[k];
   let b='';if(st.seen)b+=`<button class="btn vio3" data-act="dayRev" data-d="${x.d}">Réviser ce jour</button>`;
@@ -1574,9 +1589,9 @@ function renderSits(sel,n){const el=$(sel);if(!el||!PROG||!PROG.days)return;cons
   if(!op.length){const f=all[0];el.innerHTML=`<p class="sitE">Termine le jour ${f?f.after+1:''} pour débloquer ta première situation : ${f?esc(f.t).toLowerCase():''}.</p>`;return}
   el.innerHTML=L.map(s=>{const d=done.has(s.id);return `<div class="sitR"><span class="sitI">${SCHAT}</span><span class="sitT"><b>${esc(s.t)}</b><span>${esc(s.where)} · jours ${s.from} à ${s.after+1} · ${sitWords(s)} mots</span></span><button class="btn sitB${d?' re':''}" data-act="sitPlay" data-s="${s.id}">${d?'Revoir':'Jouer'}</button></div>`}).join('')}
 function sitUnlock(s){pathAnim=s.id;pathOpen=0;renderPath();const w=$('#hPath').parentElement,sn=$('#sn_'+s.id);if(!sn){pathAnim=null;return}
-  w.scrollTo({top:parseFloat(sn.style.top)-w.clientHeight*.5,behavior:'smooth'});
+  sn.scrollIntoView({block:'center',behavior:'smooth'});
   const dn=$(`#hPN [data-d="${s.after+1}"]`);setTimeout(()=>dn&&dn.classList.add('ppop'),500);
-  setTimeout(()=>{const m=document.getElementById('mkp_'+s.id);if(m){m.style.transition='stroke-dashoffset 1.3s cubic-bezier(.4,0,.2,1)';m.getBoundingClientRect();m.style.strokeDashoffset='0'}},1100);
+  setTimeout(()=>{document.querySelectorAll('.mkp_'+s.id).forEach(m=>{m.style.transition='stroke-dashoffset 1.3s cubic-bezier(.4,0,.2,1)';m.getBoundingClientRect();m.style.strokeDashoffset='0'})},1100);
   setTimeout(()=>sn.classList.add('shake'),2400);
   setTimeout(()=>{sn.classList.remove('shake','lock');sn.classList.add('open','burst');const l=$('#sl_'+s.id);if(l){l.classList.remove('lock');l.classList.add('open','new')}
     const x=parseFloat(sn.style.left),y=parseFloat(sn.style.top);let h=`<div class="srays" style="left:${x}px;top:${y}px"></div>`;const C=['#ffd60a','#ff9f0a','#bf5af2','#32d74b','#ffffff'];
@@ -1967,7 +1982,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.sug){suggest(t.dataset.sug,t.dataset.pid,t);return}
   const a=t.dataset.act,id=t.dataset.id;
   switch(a){
-    case'home':goHome();break;
+    case'home':{const was=!$('#vHome').hidden;goHome();if(was)window.scrollTo({top:0,behavior:'smooth'})}break;
     case'prog':openCours();break;
     case'coWords':openProg(settings.day);break;
     case'pprev':openProg(progDay-1);window.scrollTo(0,0);break;
@@ -2049,8 +2064,9 @@ document.addEventListener('click',e=>{
     case'dayNext':learnDay(+t.dataset.d);break;
     case'se':{const {c,p}=item(),b=rv.prev.box;if(t.dataset.v==='h'){p.box=Math.max(1,b);p.due=Date.now()+3*DAY}else{p.box=Math.min(b+2,IV.length-1);p.due=Date.now()+30*DAY}persist(c);rv.i++;rv.done++;nextItem()}break;
     case'learn':pathOpen=0;learnDay(+t.dataset.d||settings.day);break;
-    case'pNode':{const d=+t.dataset.d;pathOpen=pathOpen===d?0:d;renderPath();if(pathOpen){const b=$('#hPath .pbub');if(b){const w=b.closest('.pwrap'),r=b.getBoundingClientRect(),wr=w.getBoundingClientRect();if(r.bottom>wr.bottom-8)w.scrollBy({top:r.bottom-wr.bottom+16,behavior:'smooth'})}}}break;
-    case'pSit':{const id=t.dataset.s;pathOpen=pathOpen===id?0:id;renderPath();if(pathOpen){const b=$('#hPath .pbub');if(b){const w=b.closest('.pwrap'),r=b.getBoundingClientRect(),wr=w.getBoundingClientRect();if(r.bottom>wr.bottom-8)w.scrollBy({top:r.bottom-wr.bottom+16,behavior:'smooth'})}}}break;
+    case'pJump':{const n=$('#hPath .pn.cur')||$('#hPath .pn.lock');if(n)n.scrollIntoView({block:'center',behavior:'smooth'})}break;
+    case'pNode':{const d=+t.dataset.d;pathOpen=pathOpen===d?0:d;renderPath();if(pathOpen){const b=$('#hPath .pbub');if(b){const r=b.getBoundingClientRect(),lim=innerHeight-90;if(r.bottom>lim)window.scrollBy({top:r.bottom-lim+16,behavior:'smooth'})}}}break;
+    case'pSit':{const id=t.dataset.s;pathOpen=pathOpen===id?0:id;renderPath();if(pathOpen){const b=$('#hPath .pbub');if(b){const r=b.getBoundingClientRect(),lim=innerHeight-90;if(r.bottom>lim)window.scrollBy({top:r.bottom-lim+16,behavior:'smooth'})}}}break;
     case'sitPlay':{$('#sitSheet').hidden=true;if(pathAnim){pathAnim=null}pathOpen=0;if(!SITS.length){toast('Chargement des situations…');break}spOpen(t.dataset.s)}break;
     case'spGo':spGo();break;
     case'spClose':spClose();break;
@@ -2746,6 +2762,15 @@ body.spon{overflow:hidden}
 .sprev{width:100%;text-align:left;background:#1d2026;border:2px solid #2c3138;border-radius:16px;padding:12px 14px;font-size:14px;color:#9aa2ad;font-weight:700}.sprev b{color:#ff8a80}
 .spcf{position:absolute;width:8px;height:12px;border-radius:2px;top:-20px;animation:spcf linear forwards;z-index:99}@keyframes spcf{to{transform:translateY(110vh) rotate(720deg)}}
 .sduo .sav2{width:40px;height:40px}
+
+/* chemin dans la page (plus de zone qui défile seule) */
+.pwrap{height:auto!important;overflow:visible!important;-webkit-mask:none!important;mask:none!important;overscroll-behavior:auto!important;margin-top:16px}
+#hPath .pchunk{position:absolute;left:0;right:0;pointer-events:none}
+#hPath .pchunk svg{display:block}
+.pjump{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;border:0;border-radius:20px;padding:10px 16px 10px 14px;background:#8e36bd;color:#fff;font:900 14px "Nunito",sans-serif;letter-spacing:.04em;text-transform:uppercase;box-shadow:0 4px 0 #5e1f82,0 8px 20px rgba(0,0,0,.4);cursor:pointer;display:flex;align-items:center;gap:6px}
+.pjump:before{content:"↓";font-size:16px}.pjump.up:before{content:"↑"}
+.pjump[hidden]{display:none}
+@media(min-width:900px){.pjump{bottom:24px}}
 </style>
 </body>
 </html>
