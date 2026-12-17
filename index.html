@@ -361,7 +361,7 @@ details.help ol{padding-left:20px;color:var(--mute);font-size:14px}
 </style>
 <div class="ov" id="ie" hidden>
   <div class="tb">
-    <div class="tbr"><button class="btn" data-act="ieClose">Fermer</button><b>Image</b><button class="btn pri" data-act="ieNext">Noms →</button></div>
+    <div class="tbr"><button class="btn" data-act="ieClose">Fermer</button><button class="btn" data-act="ieSwap">Changer l’image</button><button class="btn pri" data-act="ieNext">Noms →</button></div>
     <div class="tools" role="toolbar" aria-label="Outils">
       <button class="tool" data-tool="crop" aria-pressed="false"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 1v15h15M1 6h15v15"/></svg>Recadrer</button>
       <button class="tool" data-tool="arrow" aria-pressed="false"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18L17 5M9 5h8v8"/></svg>Flèche</button>
@@ -977,8 +977,14 @@ async function uploadRetry(blob){let err;for(let i=0;i<3;i++){try{return await a
 function fitDataURL(cv){for(const max of [1100,900,720,560,440]){const k=Math.min(1,max/Math.max(cv.width,cv.height)),c2=document.createElement('canvas');c2.width=Math.round(cv.width*k);c2.height=Math.round(cv.height*k);c2.getContext('2d').drawImage(cv,0,0,c2.width,c2.height);for(const q of [.75,.62,.5]){const d=c2.toDataURL('image/jpeg',q);if(d.length<190000)return d}}return null}
 function afterImg(c,fn){if(c&&c._up){toast('Enregistrement de l’image…');c._up.finally(fn)}else fn()}
 $('#fileIn').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)useImage(f)});
+// remplacement de l'image de fond d'une carte existante : on garde les mots et les zones
+let repl=null;
+function replaceInto(nc){if(!repl||Date.now()-repl.t>15*60000){repl=null;return false}const tg=cards[repl.id];repl=null;if(!tg)return false;
+  delete cards[nc.id];tg.img=nc.img;tg.data=nc.data;tg.w=nc.w;tg.h=nc.h;tg.crop=[0,0,1,1];if(nc._local)tg._local=nc._local;
+  if(nc._up){tg._up=nc._up.then(()=>{tg.img=nc.img;tg.data=nc.data;persist(tg)}).finally(()=>{delete tg._up})}
+  persist(tg);if(!$('#ws').hidden)closeWeb();toast('Image remplacée : vérifie la position des zones');openIe(tg);return true}
 async function useImage(f){
-  try{const c=await loadFile(f);if(!pendTerm&&usePend)pendTerm=pendFromStore();usePend=false;if(pendTerm){store.set('pendId','');c.pend=pendTerm.id;pendTerm=null}cards[c.id]=c;openIe(c)}catch(err){toast('Image illisible : essaie une capture en JPEG ou PNG.')}
+  try{const c=await loadFile(f);if(replaceInto(c)){pendTerm=null;usePend=false;store.set('pendId','');return}if(!pendTerm&&usePend)pendTerm=pendFromStore();usePend=false;if(pendTerm){store.set('pendId','');c.pend=pendTerm.id;pendTerm=null}cards[c.id]=c;openIe(c)}catch(err){toast('Image illisible : essaie une capture en JPEG ou PNG.')}
 }
 
 /* ---------- éditeur d'image plein écran ---------- */
@@ -1586,6 +1592,7 @@ let usePend=false;function pendFromStore(){const id=store.get('pendId','');retur
 function useLib(id){if(!pendTerm)pendTerm=pendFromStore();store.set('pendId','');
   const l=lib[id];if(!l)return;
   const c={id:gid('c'),deck:'',img:l.img||null,data:l.data||null,w:l.w,h:l.h,crop:[0,0,1,1],points:[],created:Date.now()};
+  if(replaceInto(c)){pendTerm=null;return}
   if(pendTerm){c.pend=pendTerm.id;pendTerm=null}
   cards[c.id]=c;persist(c);
   if(!l.used){l.used=true;if(col){const b=Object.assign({},l);delete b.id;col.doc(id).set(b).catch(()=>{})}}
@@ -1773,6 +1780,8 @@ document.addEventListener('click',e=>{
     case'learn':learnDay(+t.dataset.d||settings.day);break;
     case'markDay':markDay(progDay);openProg(progDay);break;
     case'newDay':{const nd=settings.day;let n=0;for(const tm of PROG.terms.filter(x=>x.d===nd))if(!termCard(tm.id)){textCard(tm);n++}toast(n+' mots ajoutés');startReview('',{guided:true})}break;
+    case'ieSwap':{leaveIe();const c=ie.c,tp=c.points.find(q=>q.termId),tm=tp&&PROG&&PROG.terms.find(x=>x.id===tp.termId);repl={id:c.id,t:Date.now()};pendTerm=null;store.set('pendId','');
+      ie=null;overlay(null);if(tm)openWeb(tm);else $('#fileIn').click()}break;
     case'ieClose':{leaveIe();const c=ie.c;afterImg(c,goBack)}break;
     case'ieNext':leaveIe();{const c=ie.c;ie=null;const fp=ret&&ret.tid?((c.points.find(q=>q.termId===ret.tid)||{}).id):null;openNm(c,fp)}break;
     case'nmBack':trimPoints(cur);persist(cur);openIe(cur);break;
