@@ -121,7 +121,7 @@ details.help ol{padding-left:20px;color:var(--mute);font-size:14px}
 @media(max-width:420px){.filters{grid-template-columns:1fr}}
 </style>
 <section id="vHome">
-  <div class="hm" id="hm"><div class="hstk" id="hStk"></div><div class="bday" id="bDay"><div class="bdt" id="bDayT"></div><svg class="bhouse" viewBox="0 0 140 110" aria-hidden="true"><path d="M8 58L70 10l62 48" fill="none" stroke="currentColor" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="M24 50v60h92V50" fill="currentColor" opacity=".55"/><rect x="40" y="72" width="22" height="38" rx="2" fill="currentColor" opacity=".9"/><rect x="82" y="72" width="20" height="16" rx="2" fill="currentColor" opacity=".9"/></svg><button class="btn bgo" data-act="learn" id="goBtn">Continuer</button></div><div class="bq"><div class="hmini" id="hRev"></div><button class="btn vio3 bqb" data-act="sess" id="revBtn">Réviser</button></div><div class="hring" id="ring" hidden></div><div class="pwrap"><div class="path" id="hPath" aria-label="Parcours des jours"></div></div><div class="gcard" id="hHardC" hidden><h3><span class="rdot"></span>Mots difficiles <small>les plus ratés</small></h3><div id="hHard"></div><button class="btn vio3" data-act="hardRev" data-n="3" id="hHardB">Réviser ces mots</button></div></div>
+  <div class="hm" id="hm"><div class="hstk" id="hStk"></div><div class="bday" id="bDay"><div class="bdt" id="bDayT"></div><svg class="bhouse" viewBox="0 0 140 110" aria-hidden="true"><path d="M8 58L70 10l62 48" fill="none" stroke="currentColor" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="M24 50v60h92V50" fill="currentColor" opacity=".55"/><rect x="40" y="72" width="22" height="38" rx="2" fill="currentColor" opacity=".9"/><rect x="82" y="72" width="20" height="16" rx="2" fill="currentColor" opacity=".9"/></svg><button class="btn bgo" data-act="learn" id="goBtn">Continuer</button></div><div class="bq"><div class="hmini" id="hRev"></div><button class="btn vio3 bqb" data-act="sess" id="revBtn">Réviser</button></div><div class="hring" id="ring" hidden></div><div class="pwrap"><div class="path" id="hPath" aria-label="Parcours des jours"></div></div><div class="gcard" id="hHardC" hidden><h3><span class="rdot"></span>Mots difficiles <small>les plus ratés</small></h3><div id="hHard"></div><button class="btn vio3" data-act="hardRev" data-n="3" id="hHardB">Réviser ces mots</button></div><div class="gcard" id="hSitC"><h3><span class="sdot"></span>Situations réelles <small id="hSitN"></small></h3><div id="hSit"></div><button class="btn sall" data-act="sess" id="hSitAll" hidden>Voir toutes les situations</button></div></div>
   <div hidden><span id="tdTitle"></span><b id="kStreak"></b><b id="dueN"></b><span id="dueTxt"></span><b id="kNew"></b><span id="kNewL"></span><span id="tdHelp"></span><span id="totTxt"></span></div>
   <input type="file" id="fileIn" accept="image/*" hidden>
   <input type="hidden" id="deckF" value="">
@@ -303,6 +303,8 @@ details.help ol{padding-left:20px;color:var(--mute);font-size:14px}
   <h3 class="sh" style="font-size:18px">Réviser des jours</h3>
   <div class="row" id="rvDayQ"></div>
   <div class="rdays" id="rvDays"></div>
+  <h3 class="sh" style="font-size:18px">Situations réelles <small class="muted" id="rvSitN" style="font-size:13px;font-weight:700"></small></h3>
+  <div class="gcard sitlist" id="rvSit"></div>
   <h3 class="sh" style="font-size:18px">Réviser une catégorie</h3>
   <div class="vtabs" id="rvFam"></div>
   <div class="crow" id="rvCats"></div>
@@ -550,7 +552,7 @@ function applyPin(){if(!PROG||PROG._pin||!settings.pin||!settings.pin.length)ret
   flush();
   PROG.days=days;PROG.terms=terms;PROG._pin=1}
 let rvFam='Élément';
-function openRev(){const pts=allPoints(''),now=Date.now(),seen=pts.filter(x=>x.p.seen||x.p.box||x.p.kind==='qa'),due=seen.filter(x=>(x.p.due||0)<=now).length;
+function openRev(){renderSits('#rvSit',0);const pts=allPoints(''),now=Date.now(),seen=pts.filter(x=>x.p.seen||x.p.box||x.p.kind==='qa'),due=seen.filter(x=>(x.p.due||0)<=now).length;
   const rvd=seen.filter(x=>(x.p.due||0)>now).length;
   $('#rvRing').innerHTML=`<div class="rv"><b>${due}</b><small></small></div>`;$('#rvHm').classList.toggle('ok',!due);
   $('#rvInfo').textContent=due?due+' mot'+(due>1?'s':'')+' à réviser maintenant':'Tout est révisé. Les mots vus reviennent après 2 semaines, les mots su vers 2 mois.';
@@ -674,7 +676,7 @@ const BOLTI='<svg viewBox="0 0 12 20"><path fill="currentColor" d="M7.5 0 0 11.5
 const STARI='<svg viewBox="0 0 20 20"><path fill="currentColor" d="M10 1l2.6 5.6 6.1.7-4.5 4.2 1.2 6L10 14.6 4.6 17.5l1.2-6L1.3 7.3l6.1-.7z"/></svg>';
 function renderHud(){const el=$('#hStk');if(!el)return;xpInit();const x=settings.xp||0,L=levelOf(x),a=lvlStart(L),b=lvlStart(L+1),S=streak(),LD=settings.lastDay,td=LD&&LD.t0===dayStart();
   el.innerHTML=`<div class="gpill vio">${BOLTI}${S}${td?'<em>+1</em>':''}</div><div class="gpill org">${STARI}${x.toLocaleString('fr-FR')}</div><div class="glv"><div><div class="xpbar"><i style="width:${(x-a)/(b-a)*100}%"></i></div><div class="xpt">${x.toLocaleString('fr-FR')} / ${b.toLocaleString('fr-FR')} XP</div></div><div class="badge">${L}</div></div>`;
-  renderHard('#hHard',3,'#hHardC')}
+  renderHard('#hHard',3,'#hHardC');renderSits('#hSit',3)}
 /* mots difficiles : les plus ratés */
 function hardList(n){const seen=new Set(),out=[];for(const x of allPoints('').filter(x=>(x.p.lapse||0)>0&&x.p.kind!=='qa').sort((a,b)=>(b.p.lapse||0)-(a.p.lapse||0))){const k=x.p.termId||x.p.id;if(seen.has(k))continue;seen.add(k);out.push(x);if(out.length>=n)break}return out}
 function renderHard(sel,n,box){const L=hardList(n),el=$(sel);if(!el)return;if(box)$(box).hidden=!L.length;
@@ -1474,6 +1476,12 @@ function pathBubble(x,k,st,y){const th=x.theme||'',ws=PROG.terms.filter(t=>t.d==
 function sitPerson(c){return `<span class="sav" style="background:${c}33"><svg viewBox="0 0 40 40"><circle cx="20" cy="16" r="7" fill="${c}"/><path d="M8 36c1-7 6-10 12-10s11 3 12 10" fill="${c}"/></svg></span>`}
 function sitDuo(s){return `<div class="sduo">${sitPerson(s.a[1])}<div class="swho"><b>${esc(s.a[0])}</b>et</div>${sitPerson(s.b[1])}<div class="swho"><b>${esc(s.b[0])}</b>${esc(s.where)}</div></div>`}
 function sitBubble(s,st,y){return `<div class="pbub sit ${st}" style="top:${y+40}px"><div class="pbh"><b>${esc(s.t)}</b><span class="pst ${st==='open'?'org':'mut'}">${st==='open'?'Débloquée':'Verrouillée'}</span></div>${sitDuo(s)}<p class="pbw">Dialogue à trous · ${sitWords(s)} mots des jours ${s.from} à ${s.after+1}</p><div class="pbb">${st==='open'?'<button class="btn sitgo" data-act="sitPlay">Bientôt disponible</button>':`<p class="pbl">Termine le jour ${s.after+1} pour débloquer.</p>`}</div></div>`}
+
+/* liste des situations réelles débloquées (accueil + révision) */
+function renderSits(sel,n){const el=$(sel);if(!el||!PROG||!PROG.days)return;const all=sitList(),op=all.filter(sitOpen).reverse(),done=new Set(settings.sitDone||[]),L=n?op.slice(0,n):op;
+  const cnt=op.length?`${op.length} débloquée${op.length>1?'s':''} sur ${all.length}`:'';if(sel==='#hSit'){$('#hSitN').textContent=cnt;$('#hSitAll').hidden=op.length<=n}else{const c=$('#rvSitN');if(c)c.textContent=cnt}
+  if(!op.length){const f=all[0];el.innerHTML=`<p class="sitE">Termine le jour ${f?f.after+1:''} pour débloquer ta première situation : ${f?esc(f.t).toLowerCase():''}.</p>`;return}
+  el.innerHTML=L.map(s=>{const d=done.has(s.id);return `<div class="sitR"><span class="sitI">${SCHAT}</span><span class="sitT"><b>${esc(s.t)}</b><span>${esc(s.where)} · jours ${s.from} à ${s.after+1} · ${sitWords(s)} mots</span></span><button class="btn sitB${d?' re':''}" data-act="sitPlay" data-s="${s.id}">${d?'Revoir':'Jouer'}</button></div>`}).join('')}
 function sitUnlock(s){pathAnim=s.id;pathOpen=0;renderPath();const w=$('#hPath').parentElement,sn=$('#sn_'+s.id);if(!sn){pathAnim=null;return}
   w.scrollTo({top:parseFloat(sn.style.top)-w.clientHeight*.5,behavior:'smooth'});
   const dn=$(`#hPN [data-d="${s.after+1}"]`);setTimeout(()=>dn&&dn.classList.add('ppop'),500);
@@ -2557,6 +2565,17 @@ input[type=text]:focus,input[type=search]:focus,textarea:focus{border-color:var(
 @keyframes shup{from{transform:translateY(100%)}}
 .shk{font-size:12px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#ffb340}.sitsheet h3{margin:4px 0 0;font-size:22px;font-weight:900}.shp{margin:10px 0 12px;color:var(--mute);font-weight:700;font-size:14px}
 .btn.shl{width:100%;margin-top:10px;background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:var(--mute)}
+.sdot{width:10px;height:10px;border-radius:3px;background:#ff9f0a;display:inline-block}
+.sitR{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:2px solid var(--line)}.sitR:last-child{border:0}
+.sitI{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:#ff9f0a;color:#fff;box-shadow:0 3px 0 #b86f00;flex:none}.sitI svg{width:24px;height:24px}
+.sitT{flex:1;min-width:0}.sitT b{display:block;font-weight:900;font-size:15px;line-height:1.25}.sitT span{display:block;color:var(--mute);font-size:12px;font-weight:700}
+.btn.sitB{flex:none;min-height:38px;padding:0 14px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;background:#ff9f0a!important;border-color:#ff9f0a!important;color:#2b1700!important;box-shadow:0 3px 0 #b86f00!important}
+.btn.sitB.re{background:transparent!important;color:#ffb340!important;border-color:#5a3d10!important;box-shadow:0 3px 0 #0c0d10!important}
+#hSitC .btn.sitB{width:auto!important;max-width:none;margin:0!important;flex:none!important;min-height:38px!important}
+#hSitC .sitR{display:flex!important;flex-direction:row!important}
+.sitE{margin:0;color:var(--mute);font-weight:700;font-size:14px}
+.btn.sall{width:100%;margin-top:12px}
+.sitlist{margin-top:0}
 </style>
 </body>
 </html>
