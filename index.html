@@ -365,6 +365,7 @@ details.help ol{padding-left:20px;color:var(--mute);font-size:14px}
 .sug b{font-size:16px}
 @media(max-width:520px){.two{grid-template-columns:1fr}}
 </style>
+<div class="sitsheet" id="sitSheet" hidden></div>
 <div id="lvup"><div class="rays"></div><div class="lb">2</div><div class="lt">Niveau 2 !</div><div class="ls"></div><button class="btn pri" data-act="lvOk">Continuer</button></div>
 <div class="ov" id="ie" hidden>
   <div class="tb">
@@ -1382,31 +1383,109 @@ function renderToday(pts){const L=Object.assign({},logDay()),TC=todayCounts();L.
   $('#revBtn').textContent='Réviser'}
 
 /* ---- accueil façon B : carte du jour + chemin ---- */
-let pathOpen=0;
+
 function dayTheme(d){return((PROG.days||[]).find(x=>x.d===d)||{}).theme||''}
 function renderDayCard(st){const d=settings.day,th=dayTheme(d),dd=(PROG.days||[]).find(x=>x.d===d)||{},lv=(PROG.levels||[])[dd.lvl]||'';
   const ws=PROG.terms.filter(t=>t.d===d).slice(0,3).map(t=>t.fr).filter(Boolean),pc=st.n?Math.round(st.seen/st.n*100):0;
   $('#bDayT').innerHTML=`<div class="bdk">Jour ${d}${lv?' · '+esc(lv):''}</div><div class="bdh">${esc(th||'Jour '+d)}</div><div class="bdw">${st.n} mots${ws.length?' · '+esc(ws.join(', '))+'…':''}</div><div class="bdp"><i style="width:${Math.max(pc,st.seen?6:0)}%"></i></div><div class="bdn">${st.seen} / ${st.n} mots vus</div>`;
   $('#goBtn').textContent=st.done?'Terminé ✓':st.seen?'Continuer':'Commencer';$('#bDay').classList.toggle('ok',!!st.done)}
-const POFF=[0,46,78,46,0,-46,-78,-46];
 const PIC={done:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',cur:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17l-5.7 3.1 1.2-6.3-4.6-4.4 6.3-.8z"/></svg>',lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/></svg>'};
+const SCHAT='<svg viewBox="0 0 32 32" fill="none"><path d="M4 7a3 3 0 013-3h12a3 3 0 013 3v7a3 3 0 01-3 3h-7l-5 4v-4H7a3 3 0 01-3-3z" fill="currentColor"/><path d="M24 11h1a3 3 0 013 3v7a3 3 0 01-3 3h-1v4l-5-4h-5a3 3 0 01-3-3v-1" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="9.5" cy="10.5" r="1.4" fill="#fff"/><circle cx="13" cy="10.5" r="1.4" fill="#fff"/><circle cx="16.5" cy="10.5" r="1.4" fill="#fff"/></svg>';
+/* situations réelles : emplacements à intervalles irréguliers (contenu à venir) */
+const SITT=[['Premier rendez-vous client','Agence',['Architecte','#bf5af2'],['Cliente','#ff9f0a']],['Visite de chantier','Chantier',['Architecte','#bf5af2'],['Chef de chantier','#32d74b']],['Appel avec l’ingénieur','Téléphone',['Architecte','#bf5af2'],['Ingénieur structure','#0a84ff']],['Réunion avec l’entreprise','Chantier',['Architecte','#bf5af2'],['Conducteur de travaux','#ff453a']],['Présentation au jury','École',['Étudiant','#bf5af2'],['Juré','#ff9f0a']],['Réunion de synthèse','Agence',['Architecte','#bf5af2'],['Bureau d’études','#64d2ff']]];
+function sitList(){const N=PROG.days.length;if(sitList.c&&sitList.n===N)return sitList.c;const G=[3,5,3,6,4,5,4,3,6,5,4,6];const L=[];let d=0,k=0,prev=1;
+  for(;;){d+=G[k%G.length];if(d>=N)break;const t=SITT[k%SITT.length];L.push({id:'s'+d,after:d,from:prev,t:t[0],where:t[1],a:t[2],b:t[3]});prev=d+1;k++}
+  sitList.c=L;sitList.n=N;return L}
+function sitOpen(s){return !!dayState(s.after+1).done}
+function sitWords(s){return PROG.terms.filter(t=>t.d>=s.from&&t.d<=s.after+1).length}
+let pathOpen=0,pathAnim=null,pathL=null;
+function pathLayout(W){const cx=Math.round(W/2),ROW=96,items=[],days=[],sits=sitList();let y=40,lastL=null,u=0,alt=1;
+  for(const x of PROG.days){if(x.lvl!==lastL){lastL=x.lvl;y+=38;items.push({k:'unit',y,n:++u,name:(PROG.levels||{})[x.lvl]||''});y+=58}
+    const it={k:'day',x:cx,y,dd:x};items.push(it);days.push(it);y+=ROW;
+    const s=sits.find(q=>q.after===x.d);if(s){items.push({k:'sit',s,a:it});y+=104}}
+  for(const it of items)if(it.k==='sit'){const side=(alt=-alt);let P={x:cx,y:it.a.y+34},h={x:0,y:1};const pts=[[P.x,P.y]];let d=`M ${P.x} ${P.y}`;
+    const rot=(v,t)=>({x:v.x*Math.cos(t)-v.y*Math.sin(t),y:v.x*Math.sin(t)+v.y*Math.cos(t)});
+    const arc=(r,deg,dir)=>{const n=rot(h,dir*Math.PI/2),C={x:P.x+r*n.x,y:P.y+r*n.y},t=dir*deg*Math.PI/180,v=rot({x:P.x-C.x,y:P.y-C.y},t);P={x:C.x+v.x,y:C.y+v.y};h=rot(h,t);d+=` A ${r} ${r} 0 0 ${dir>0?1:0} ${P.x.toFixed(1)} ${P.y.toFixed(1)}`;pts.push([P.x,P.y])};
+    const line=L=>{const p0=P,n=Math.max(1,Math.ceil(L/22));P={x:P.x+h.x*L,y:P.y+h.y*L};d+=` L ${P.x.toFixed(1)} ${P.y.toFixed(1)}`;for(let k=1;k<=n;k++)pts.push([p0.x+(P.x-p0.x)*k/n,p0.y+(P.y-p0.y)*k/n])};
+    const d1=-side;arc(28,45,d1);line(14);arc(22,45,d1);line(Math.max(10,Math.min(cx-58,150)-60));arc(22,90,-d1);line(4);
+    it.x=P.x;it.y=P.y+16;it.d=d;it.pts=pts}
+  return{W,H:y+60,cx,items,days}}
+function pathBg(L){let n=7;const rnd=()=>(n=(n*16807)%2147483647)/2147483647;const {W,H,cx,items,days}=L;
+  const rivers=days.filter((x,i)=>i%45===9&&!items.some(q=>q.k==='sit'&&q.a===x)).map(x=>x.y+48);
+  let g=`<defs><linearGradient id="pgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c3424"/><stop offset="1" stop-color="#16291d"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#pgr)"/>`;
+  for(let y=0;y<H;y+=180)g+=`<ellipse cx="${(rnd()*W).toFixed(0)}" cy="${(y+rnd()*120).toFixed(0)}" rx="${(90+rnd()*80).toFixed(0)}" ry="${(40+rnd()*30).toFixed(0)}" fill="#20402b" opacity=".7"/>`;
+  for(const ry of rivers)g+=`<path d="M-10 ${ry-30} C ${W*.25} ${ry+30}, ${W*.55} ${ry-50}, ${W+10} ${ry+10} L ${W+10} ${ry+42} C ${W*.55} ${ry-14}, ${W*.25} ${ry+66}, -10 ${ry+6}Z" fill="#1d4a63"/><path d="M${W*.15} ${ry+10} q20 -6 40 0 M${W*.62} ${ry-8} q18 -6 36 0" stroke="#3b7fa3" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  const DIRT=d=>`<path d="${d}" fill="none" stroke="#3a3326" stroke-width="32" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4a4130" stroke-width="22" stroke-linecap="round"/>`;
+  for(const it of items)if(it.k==='sit'){const lk=!sitOpen(it.s)||pathAnim===it.s.id;
+    g+=lk?`<path d="${it.d}" fill="none" stroke="#2c2f35" stroke-width="32" stroke-linecap="round"/><path d="${it.d}" fill="none" stroke="#454952" stroke-width="22" stroke-linecap="round"/>`:DIRT(it.d);
+    if(pathAnim===it.s.id)g+=`<mask id="mk_${it.s.id}" maskUnits="userSpaceOnUse"><path id="mkp_${it.s.id}" d="${it.d}" fill="none" stroke="#fff" stroke-width="40" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1"/></mask><g mask="url(#mk_${it.s.id})">${DIRT(it.d)}</g>`}
+  g+=`<path d="M ${cx} ${days[0].y-30} V ${days[days.length-1].y+30}" fill="none" stroke="#3a3326" stroke-width="40" stroke-linecap="round"/><path d="M ${cx} ${days[0].y-30} V ${days[days.length-1].y+30}" fill="none" stroke="#4a4130" stroke-width="28" stroke-linecap="round"/>`;
+  for(const ry of rivers)g+=`<rect x="${cx-26}" y="${ry-8}" width="52" height="34" rx="4" fill="#6b4a2b"/><path d="M${cx-26} ${ry-4}h52M${cx-26} ${ry+22}h52" stroke="#8a6238" stroke-width="4"/>`;
+  /* décor */
+  const busy=[];for(const x of days)busy.push([x.x,x.y,62]);for(const it of items)if(it.k==='sit'){busy.push([it.x,it.y,52]);for(const p of it.pts)busy.push([p[0],p[1],18])}
+  const units=items.filter(x=>x.k==='unit').map(x=>x.y);
+  const near=(x,y,r)=>{for(const b of busy){if(Math.abs(y-b[1])>b[2]+r)continue;if(Math.hypot(x-b[0],y-b[1])<b[2]+r)return true}return false};
+  const free=(x,y,r)=>Math.abs(x-cx)>22+r&&!near(x,y,r)&&units.every(u=>Math.abs(y-u)>46+r)&&rivers.every(ry=>Math.abs(y-ry-10)>40+r);
+  const deco=[],grid=new Map(),gk=(x,y)=>Math.floor(x/60)+','+Math.floor(y/60);
+  const clash=(x,y,r)=>{const gx=Math.floor(x/60),gy=Math.floor(y/60);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){for(const o of grid.get((gx+i)+','+(gy+j))||[])if(Math.hypot(o.x-x,o.y-y)<o.r+r-4)return true}return false};
+  const add=o=>{deco.push(o);const k=gk(o.x,o.y);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(o)};
+  {const m=Math.max(1,Math.round(H/460));for(let k=0;k<m;k++){const left=k%2===0,y0=k*H/m;for(let t=0;t<400;t++){const x=left?40+rnd()*(cx-110):cx+70+rnd()*(W-cx-110),y=y0+60+rnd()*(H/m-120);if(!free(x,y,44))continue;add({x,y,r:44,kind:'house',h:rnd()});break}}}
+  const cap=Math.round(H/32);for(let t=0;t<cap*8&&deco.length<cap;t++){const x=rnd()*W,y=30+rnd()*(H-60),q=rnd(),kind=q<.45?'tree':q<.78?'pine':'bush',r={tree:26,pine:20,bush:14}[kind];if(!free(x,y,r)||clash(x,y,r))continue;add({x,y,r,kind,h:rnd()})}
+  for(let t=0;t<H/7;t++){const x=rnd()<.5?rnd()*34:W-rnd()*34,y=20+rnd()*(H-40);if(!free(x,y,16)||clash(x,y,10))continue;add({x,y,r:16,kind:rnd()<.5?'pine':'tree',h:rnd()})}
+  deco.sort((a,b)=>a.y-b.y);
+  const ROOF=[['#ff7b5c','#d9533a','#b8412b'],['#c77dff','#9b4fd6','#7a35b0'],['#ffb347','#e08a1e','#b86c12'],['#6fb3e0','#4a8cbd','#356d96']],F=v=>v.toFixed(1);
+  for(const o of deco){const {x,y,h}=o;
+    if(o.kind==='tree'){const s=.9+h*.4,r=17*s,c=h<.5?['#2f7d3c','#45a050','#6cc163']:['#2a7036','#3f9349','#5fb35a'];
+      g+=`<ellipse cx="${F(x+7*s)}" cy="${F(y+9*s)}" rx="${F(r*1.05)}" ry="${F(r*.55)}" fill="#0f1d14" opacity=".55"/><rect x="${F(x-3*s)}" y="${F(y)}" width="${F(6*s)}" height="${F(9*s)}" rx="${F(2*s)}" fill="#6b4528"/><circle cx="${F(x)}" cy="${F(y-r*.55)}" r="${F(r)}" fill="${c[0]}"/><circle cx="${F(x-r*.16)}" cy="${F(y-r*.72)}" r="${F(r*.82)}" fill="${c[1]}"/><ellipse cx="${F(x-r*.36)}" cy="${F(y-r*1.02)}" rx="${F(r*.4)}" ry="${F(r*.3)}" fill="${c[2]}" transform="rotate(-25 ${F(x-r*.36)} ${F(y-r*1.02)})"/>`}
+    else if(o.kind==='pine'){const s=.85+h*.4;g+=`<ellipse cx="${F(x+6*s)}" cy="${F(y+7*s)}" rx="${F(13*s)}" ry="${F(6*s)}" fill="#0f1d14" opacity=".55"/><rect x="${F(x-2.5*s)}" y="${F(y)}" width="${F(5*s)}" height="${F(7*s)}" fill="#5a3a22"/>`;
+      for(const [ty,tw,th] of [[3,15,16],[-7,12,15],[-16,8,13]]){const yb=y+ty*s,yt=yb-th*s;g+=`<path d="M${F(x)} ${F(yt)}L${F(x+tw*s)} ${F(yb)}Q${F(x)} ${F(yb+5*s)} ${F(x-tw*s)} ${F(yb)}Z" fill="#1f5e30" stroke="#1f5e30" stroke-width="${F(2.5*s)}" stroke-linejoin="round"/><path d="M${F(x)} ${F(yt)}L${F(x)} ${F(yb+3.6*s)}Q${F(x-tw*.6*s)} ${F(yb+2.4*s)} ${F(x-tw*s)} ${F(yb)}Z" fill="#2e8343" stroke="#2e8343" stroke-width="${F(2.5*s)}" stroke-linejoin="round"/>`}}
+    else if(o.kind==='house'){const [r1,r2,r3]=ROOF[(h*4)|0],k=1.15+h*.25,w=34*k,hw=11*k,rh=13*k,D=26*k,ov=4*k,L=x-w/2,R=x+w/2,yb=y+10*k,yt=yb-hw,ap=yt-rh;const P=a=>a.map(p=>p.map(F).join(',')).join(' ');
+      g+=`<path d="M${F(L+4)} ${F(yb)} L${F(R+16*k)} ${F(yb+3)} L${F(R+18*k)} ${F(yt-D+12*k)} L${F(x+6)} ${F(ap-D+10*k)}Z" fill="#0f1d14" opacity=".5"/><polygon points="${P([[L,yb],[R,yb],[R,yt],[x,ap],[L,yt]])}" fill="#fff1dc" stroke="#fff1dc" stroke-width="2" stroke-linejoin="round"/><rect x="${F(L)}" y="${F(yb-2.5*k)}" width="${F(w)}" height="${F(2.5*k)}" fill="#e3cfae"/><path d="M${F(x-4.5*k)} ${F(yb)} v${F(-6*k)} a${F(4.5*k)} ${F(4.5*k)} 0 0 1 ${F(9*k)} 0 v${F(6*k)}Z" fill="#8a5a36"/><circle cx="${F(x)}" cy="${F(yt-rh*.42)}" r="${F(2.6*k)}" fill="#7fd0ff"/><rect x="${F(L+4*k)}" y="${F(yt+2.2*k)}" width="${F(6*k)}" height="${F(5*k)}" rx="${F(k)}" fill="#7fd0ff"/><rect x="${F(R-10*k)}" y="${F(yt+2.2*k)}" width="${F(6*k)}" height="${F(5*k)}" rx="${F(k)}" fill="#7fd0ff"/>`;
+      g+=`<polygon points="${P([[L-ov,yt+2*k],[x,ap-1],[x,ap-D],[L-ov,yt-D+2*k]])}" fill="${r1}" stroke="${r1}" stroke-width="2.4" stroke-linejoin="round"/><polygon points="${P([[R+ov,yt+2*k],[x,ap-1],[x,ap-D],[R+ov,yt-D+2*k]])}" fill="${r2}" stroke="${r2}" stroke-width="2.4" stroke-linejoin="round"/><path d="M${F(L-ov)} ${F(yt+2*k)} L${F(x)} ${F(ap-1)} L${F(R+ov)} ${F(yt+2*k)}" fill="none" stroke="${r3}" stroke-width="${F(3*k)}" stroke-linejoin="round" stroke-linecap="round"/><path d="M${F(x)} ${F(ap-1)} V${F(ap-D)}" stroke="${r3}" stroke-width="${F(2.4*k)}" stroke-linecap="round"/>`;
+      for(let t=1;t<4;t++){const f=t/4;g+=`<path d="M${F(L-ov+(x-L+ov)*.12)} ${F(yt+2*k-D*f+(ap-yt)*.12)} L${F(x-(x-L)*.06)} ${F(ap-D*f+1)}" stroke="#fff" stroke-opacity=".16" stroke-width="${F(1.4*k)}" stroke-linecap="round"/>`}
+      const qx=x+w*.24,qy=ap-D*.45+rh*.42;g+=`<rect x="${F(qx-3.5*k)}" y="${F(qy-9*k)}" width="${F(7*k)}" height="${F(9*k)}" rx="${F(k)}" fill="#a89580"/><rect x="${F(qx)}" y="${F(qy-9*k)}" width="${F(3.5*k)}" height="${F(9*k)}" fill="#8a7864"/><rect x="${F(qx-4.5*k)}" y="${F(qy-11*k)}" width="${F(9*k)}" height="${F(3*k)}" rx="${F(1.2*k)}" fill="#6f6152"/>`}
+    else g+=`<ellipse cx="${F(x+4)}" cy="${F(y+5)}" rx="13" ry="5" fill="#0f1d14" opacity=".5"/><circle cx="${F(x+4)}" cy="${F(y-2)}" r="8" fill="#2a7036"/><circle cx="${F(x-5)}" cy="${F(y-1)}" r="7" fill="#3f9349"/><circle cx="${F(x-1)}" cy="${F(y-6)}" r="6" fill="#5fb35a"/>`}
+  return g}
 function pathNodeState(x,cur){const st=dayState(x.d);let k=st.done?'done':x.d===cur?'cur':st.seen?'part':x.d<cur?'miss':'lock';return{k,st}}
-function renderPath(){const el=$('#hPath');if(!el||!PROG)return;const cur=settings.day;let h='',lastL=null,i=0,u=0;
-  for(const x of PROG.days){if(x.lvl!==lastL){lastL=x.lvl;const nm=(PROG.levels||[])[x.lvl]||'';h+=`<div class="punit"><span>Unité ${++u}</span><b>${esc(nm)}</b></div>`;i=0}
-    const {k,st}=pathNodeState(x,cur),off=POFF[i++%POFF.length],pc=st.n?st.seen/st.n:0,th=x.theme||'';
-    const lab={done:'terminé',cur:'jour en cours',part:'commencé',miss:'pas terminé',lock:'à venir'}[k];
-    const inner=k==='done'?PIC.done:k==='cur'?PIC.cur:k==='lock'?PIC.lock:`<b>${x.d}</b>`;
-    h+=`<div class="prow" style="--x:${off}px"><button class="pn ${k}" data-act="pNode" data-d="${x.d}" aria-expanded="${pathOpen===x.d}" aria-label="Jour ${x.d}${th?' : '+esc(th):''}, ${lab}"${k==='cur'||k==='part'?` style="--p:${Math.round(pc*360)}deg"`:''}><span>${inner}</span></button>${k==='cur'?'<span class="ptag">Jour '+x.d+'</span>':''}</div>`;
-    if(pathOpen===x.d)h+=pathBubble(x,k,st,off)}
-  el.innerHTML=h;
-  if(!el._init||!pathOpen){el._init=1;requestAnimationFrame(()=>{const n=el.querySelector('.pn.cur')||el.querySelector('.pn.lock');const w=el.parentElement;if(n&&w&&w.clientHeight)w.scrollTop=Math.max(0,n.closest('.prow').offsetTop-w.clientHeight*.38)})}}
-function pathBubble(x,k,st,off){const th=x.theme||'',ws=PROG.terms.filter(t=>t.d===x.d).map(t=>t.fr).filter(Boolean);
+function renderPath(){const el=$('#hPath');if(!el||!PROG||!PROG.days.length)return;const w=el.parentElement,W=Math.round(w.clientWidth||Math.min(innerWidth-32,560));if(W<200)return;
+  const sits=sitList();if(!settings.sitSeen){settings.sitSeen=sits.filter(sitOpen).map(s=>s.id);saveSettings()}
+  const key=W+'|'+PROG.days.length+'|'+sits.map(s=>sitOpen(s)?1:0).join('')+'|'+pathAnim;
+  if(!pathL||pathL.key!==key){pathL=pathLayout(W);pathL.key=key;el.style.height=pathL.H+'px';el.innerHTML=`<svg class="pbg" viewBox="0 0 ${W} ${pathL.H}" width="${W}" height="${pathL.H}" aria-hidden="true">${pathBg(pathL)}</svg><div class="pnodes" id="hPN"></div>`}
+  const cur=settings.day;let h='';
+  for(const it of pathL.items){
+    if(it.k==='unit')h+=`<div class="punit" style="top:${it.y}px"><span>Unité ${it.n}</span><b>${esc(it.name)}</b></div>`;
+    else if(it.k==='day'){const x=it.dd,{k,st}=pathNodeState(x,cur),th=x.theme||'',pc=st.n?st.seen/st.n:0;
+      const lab={done:'terminé',cur:'jour en cours',part:'commencé',miss:'pas terminé',lock:'à venir'}[k];
+      const inner=k==='done'?PIC.done:k==='cur'?PIC.cur:k==='lock'?PIC.lock:`<b>${x.d}</b>`;
+      h+=`<button class="pn ${k}" style="left:${it.x}px;top:${it.y}px${k==='cur'||k==='part'?`;--p:${Math.round(pc*360)}deg`:''}" data-act="pNode" data-d="${x.d}" aria-expanded="${pathOpen===x.d}" aria-label="Jour ${x.d}${th?' : '+esc(th):''}, ${lab}"><span>${inner}</span></button>${k==='cur'?`<span class="ptag" style="left:${it.x+48}px;top:${it.y}px">Jour ${x.d}</span>`:''}`;
+      if(pathOpen===x.d)h+=pathBubble(x,k,st,it.y)}
+    else{const s=it.s,st=sitOpen(s)&&pathAnim!==s.id?'open':'lock';
+      h+=`<button class="sn ${st}" id="sn_${s.id}" style="left:${it.x}px;top:${it.y}px" data-act="pSit" data-s="${s.id}" aria-label="Situation réelle : ${esc(s.t)}${st==='lock'?', verrouillée':''}">${SCHAT}</button><span class="sl ${st}" id="sl_${s.id}" style="left:${it.x}px;top:${it.y+36}px">${esc(s.where)}</span>`;
+      if(pathOpen===s.id)h+=sitBubble(s,st,it.y)}}
+  $('#hPN').innerHTML=h;
+  if(!el._init&&!pathOpen){el._init=1;requestAnimationFrame(()=>{const n=el.querySelector('.pn.cur')||el.querySelector('.pn.lock');if(n&&w.clientHeight)w.scrollTop=Math.max(0,parseFloat(n.style.top)-w.clientHeight*.42)})}
+  const nw=sits.find(s=>sitOpen(s)&&!settings.sitSeen.includes(s.id));if(nw&&!pathAnim)setTimeout(()=>{if(!$('#vHome').hidden&&!pathAnim&&w.clientHeight)sitUnlock(nw)},500)}
+function pathBubble(x,k,st,y){const th=x.theme||'',ws=PROG.terms.filter(t=>t.d===x.d).map(t=>t.fr).filter(Boolean);
   const stt={done:['ok','Terminé ✓'],cur:['vio',st.seen?`En cours · ${st.seen}/${st.n}`:'Jour en cours'],part:['org',`Commencé · ${st.seen}/${st.n}`],miss:['red',`Pas terminé · ${st.seen}/${st.n}`],lock:['mut','À venir']}[k];
   let b='';if(st.seen)b+=`<button class="btn vio3" data-act="dayRev" data-d="${x.d}">Réviser ce jour</button>`;
   if(!st.done&&k!=='lock')b+=`<button class="btn pri" data-act="learn" data-d="${x.d}">${st.seen?'Continuer':'Commencer'}</button>`;
   if(k==='lock')b+=`<p class="pbl">Se débloque après le jour ${x.d-1}.</p>`;
-  return `<div class="pbub ${k}" style="--x:${off}px"><div class="pbh"><b>Jour ${x.d}${th?' · '+esc(th):''}</b><span class="pst ${stt[0]}">${stt[1]}</span></div>${ws.length?`<p class="pbw">${esc(ws.slice(0,6).join(' · '))}${ws.length>6?' …':''}</p>`:''}<div class="pbb">${b}</div></div>`}
+  return `<div class="pbub ${k}" style="top:${y+44}px"><div class="pbh"><b>Jour ${x.d}${th?' · '+esc(th):''}</b><span class="pst ${stt[0]}">${stt[1]}</span></div>${ws.length?`<p class="pbw">${esc(ws.slice(0,6).join(' · '))}${ws.length>6?' …':''}</p>`:''}<div class="pbb">${b}</div></div>`}
+function sitPerson(c){return `<span class="sav" style="background:${c}33"><svg viewBox="0 0 40 40"><circle cx="20" cy="16" r="7" fill="${c}"/><path d="M8 36c1-7 6-10 12-10s11 3 12 10" fill="${c}"/></svg></span>`}
+function sitDuo(s){return `<div class="sduo">${sitPerson(s.a[1])}<div class="swho"><b>${esc(s.a[0])}</b>et</div>${sitPerson(s.b[1])}<div class="swho"><b>${esc(s.b[0])}</b>${esc(s.where)}</div></div>`}
+function sitBubble(s,st,y){return `<div class="pbub sit ${st}" style="top:${y+40}px"><div class="pbh"><b>${esc(s.t)}</b><span class="pst ${st==='open'?'org':'mut'}">${st==='open'?'Débloquée':'Verrouillée'}</span></div>${sitDuo(s)}<p class="pbw">Dialogue à trous · ${sitWords(s)} mots des jours ${s.from} à ${s.after+1}</p><div class="pbb">${st==='open'?'<button class="btn sitgo" data-act="sitPlay">Bientôt disponible</button>':`<p class="pbl">Termine le jour ${s.after+1} pour débloquer.</p>`}</div></div>`}
+function sitUnlock(s){pathAnim=s.id;pathOpen=0;renderPath();const w=$('#hPath').parentElement,sn=$('#sn_'+s.id);if(!sn){pathAnim=null;return}
+  w.scrollTo({top:parseFloat(sn.style.top)-w.clientHeight*.5,behavior:'smooth'});
+  const dn=$(`#hPN [data-d="${s.after+1}"]`);setTimeout(()=>dn&&dn.classList.add('ppop'),500);
+  setTimeout(()=>{const m=document.getElementById('mkp_'+s.id);if(m){m.style.transition='stroke-dashoffset 1.3s cubic-bezier(.4,0,.2,1)';m.getBoundingClientRect();m.style.strokeDashoffset='0'}},1100);
+  setTimeout(()=>sn.classList.add('shake'),2400);
+  setTimeout(()=>{sn.classList.remove('shake','lock');sn.classList.add('open','burst');const l=$('#sl_'+s.id);if(l){l.classList.remove('lock');l.classList.add('open','new')}
+    const x=parseFloat(sn.style.left),y=parseFloat(sn.style.top);let h=`<div class="srays" style="left:${x}px;top:${y}px"></div>`;const C=['#ffd60a','#ff9f0a','#bf5af2','#32d74b','#ffffff'];
+    for(let k=0;k<16;k++){const a=k/16*Math.PI*2,r=50+Math.random()*40;h+=`<i class="sspark" style="left:${x}px;top:${y}px;background:${C[k%5]};--dx:${(Math.cos(a)*r).toFixed(0)}px;--dy:${(Math.sin(a)*r).toFixed(0)}px"></i>`}
+    sn.insertAdjacentHTML('beforebegin',h)},2950);
+  setTimeout(()=>{settings.sitSeen.push(s.id);saveSettings();const sh=$('#sitSheet');sh.innerHTML=`<div class="shb"><div class="shk">Nouvelle situation réelle</div><h3>${esc(s.t)}</h3>${sitDuo(s)}<p class="shp">Un dialogue à trous avec ${sitWords(s)} mots des jours ${s.from} à ${s.after+1}. Tu pourras le jouer depuis le chemin.</p><button class="btn sitgo" data-act="sitPlay">Bientôt disponible</button><button class="btn shl" data-act="sitLater">Continuer</button></div>`;sh.hidden=false},3900)}
 document.addEventListener('click',e=>{if(pathOpen&&!e.target.closest('#hPath')){pathOpen=0;renderPath()}});
+
 function speak(txt,lang){try{const u=new SpeechSynthesisUtterance(txt);u.lang=lang==='en'?'en-GB':'fr-FR';u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg>';
 function spk(txt,lang){return txt&&('speechSynthesis' in window)?`<button type="button" class="spk" data-act="speak" data-l="${lang}" data-t="${esc(txt)}" aria-label="Écouter">${SPK}</button>`:''}
@@ -1872,6 +1951,9 @@ document.addEventListener('click',e=>{
     case'se':{const {c,p}=item(),b=rv.prev.box;if(t.dataset.v==='h'){p.box=Math.max(1,b);p.due=Date.now()+3*DAY}else{p.box=Math.min(b+2,IV.length-1);p.due=Date.now()+30*DAY}persist(c);rv.i++;rv.done++;nextItem()}break;
     case'learn':pathOpen=0;learnDay(+t.dataset.d||settings.day);break;
     case'pNode':{const d=+t.dataset.d;pathOpen=pathOpen===d?0:d;renderPath();if(pathOpen){const b=$('#hPath .pbub');if(b){const w=b.closest('.pwrap'),r=b.getBoundingClientRect(),wr=w.getBoundingClientRect();if(r.bottom>wr.bottom-8)w.scrollBy({top:r.bottom-wr.bottom+16,behavior:'smooth'})}}}break;
+    case'pSit':{const id=t.dataset.s;pathOpen=pathOpen===id?0:id;renderPath();if(pathOpen){const b=$('#hPath .pbub');if(b){const w=b.closest('.pwrap'),r=b.getBoundingClientRect(),wr=w.getBoundingClientRect();if(r.bottom>wr.bottom-8)w.scrollBy({top:r.bottom-wr.bottom+16,behavior:'smooth'})}}}break;
+    case'sitPlay':toast('Les situations réelles arrivent bientôt.');break;
+    case'sitLater':$('#sitSheet').hidden=true;pathAnim=null;renderPath();break;
     case'dayRev':{const d=+t.dataset.d;pathOpen=0;startReview('',{days:[d],seen:true})}break;
     case'markDay':markDay(progDay);openProg(progDay);break;
     case'newDay':{const nd=settings.day;let n=0;for(const tm of PROG.terms.filter(x=>x.d===nd))if(!termCard(tm.id)){textCard(tm);n++}toast(n+' mots ajoutés');startReview('',{guided:true})}break;
@@ -2435,6 +2517,46 @@ input[type=text]:focus,input[type=search]:focus,textarea:focus{border-color:var(
 #nextB:focus-visible,.btn:focus-visible{outline-color:#d58cff!important}
 #ie .tbr .btn.pri{text-transform:uppercase;letter-spacing:.04em}
 
+/* ===== chemin illustré ===== */
+.pwrap{background:#17261d!important;height:min(560px,64vh)!important}
+#hPath{position:relative;display:block!important;padding:0!important;width:100%}
+#hPath .pbg{position:absolute;left:0;top:0;display:block}
+#hPath .pnodes{position:absolute;inset:0}
+#hPath .pn{position:absolute;transform:translate(-50%,-50%)}
+#hPath .pn:active{transform:translate(-50%,-44%)}
+#hPath .pn.ppop{animation:ppop .6s cubic-bezier(.2,1.6,.4,1)}@keyframes ppop{0%{transform:translate(-50%,-50%) scale(.6)}100%{transform:translate(-50%,-50%)}}
+#hPath .ptag{position:absolute;transform:translate(0,-60%);animation:pbob2 1.6s ease-in-out infinite;left:auto}
+@keyframes pbob2{50%{transform:translate(0,-75%)}}
+#hPath .punit{position:absolute;left:14px;right:14px;margin:0;transform:translateY(-50%);background:rgba(29,32,38,.94);border:2px solid #2e333c}
+#hPath .pbub{position:absolute;left:14px;right:14px;width:auto;margin:0;z-index:5;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+#hPath .pbub:before{left:calc(50% - 9px)}
+#hPath .pbub.sit{border-color:#ff9f0a}#hPath .pbub.sit.lock{border-color:#3a3f4a}
+#hPath .pbub.sit:before{display:none}
+.sn{position:absolute;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:18px;border:0;padding:0;cursor:pointer;display:grid;place-items:center;transition:background-color .35s,color .35s,box-shadow .35s}
+.sn svg{width:32px;height:32px}
+.sn.open{background:#ff9f0a;color:#fff;box-shadow:0 5px 0 #b86f00}
+.sn.lock{background:#2e333c;color:#6b7280;box-shadow:0 5px 0 #1b1e24}
+.sn:active{transform:translate(-50%,-44%)}
+.sn.shake{animation:sshake .5s ease-in-out}
+@keyframes sshake{0%,100%{transform:translate(-50%,-50%)}20%{transform:translate(-50%,-50%) rotate(-9deg)}40%{transform:translate(-50%,-50%) rotate(8deg)}60%{transform:translate(-50%,-50%) rotate(-6deg)}80%{transform:translate(-50%,-50%) rotate(4deg)}}
+.sn.burst{animation:sburst .7s cubic-bezier(.2,1.6,.4,1)}
+@keyframes sburst{35%{transform:translate(-50%,-50%) scale(1.45)}}
+.sl{position:absolute;transform:translate(-50%,0);white-space:nowrap;font-size:11px;font-weight:900;letter-spacing:.04em;padding:3px 8px;border-radius:9px;background:rgba(12,13,16,.72);color:#fff;pointer-events:none}
+.sl.lock{color:#9aa2ad}.sl.new{color:#ffb340}
+.srays{position:absolute;width:190px;height:190px;transform:translate(-50%,-50%);border-radius:50%;background:repeating-conic-gradient(rgba(255,184,64,.35) 0 9deg,transparent 9deg 22deg);-webkit-mask:radial-gradient(circle,#000 30%,transparent 70%);mask:radial-gradient(circle,#000 30%,transparent 70%);pointer-events:none;animation:srays 2.4s ease-out forwards}
+@keyframes srays{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.25) rotate(70deg)}}
+.sspark{position:absolute;width:9px;height:9px;border-radius:3px;pointer-events:none;animation:sspark .9s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes sspark{0%{transform:translate(-50%,-50%);opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.3) rotate(200deg);opacity:0}}
+.sduo{display:flex;align-items:center;gap:10px;margin-top:12px}
+.sav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none}.sav svg{width:40px;height:40px}
+.swho{font-size:13px;font-weight:800;color:var(--mute);min-width:0}.swho b{display:block;color:var(--ink);font-size:14px}
+.btn.sitgo{background:#ff9f0a!important;border-color:#ff9f0a!important;color:#2b1700!important;box-shadow:0 4px 0 #b86f00!important;text-transform:uppercase;letter-spacing:.04em;width:100%}
+.sitsheet{position:fixed;left:0;right:0;bottom:0;z-index:80;display:flex;justify-content:center;pointer-events:none}
+.sitsheet[hidden]{display:none}
+.sitsheet .shb{pointer-events:auto;width:100%;max-width:560px;background:#1d2026;border:2px solid #ff9f0a;border-bottom:0;border-radius:26px 26px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -14px 40px rgba(0,0,0,.5);animation:shup .45s cubic-bezier(.2,.9,.25,1)}
+@keyframes shup{from{transform:translateY(100%)}}
+.shk{font-size:12px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#ffb340}.sitsheet h3{margin:4px 0 0;font-size:22px;font-weight:900}.shp{margin:10px 0 12px;color:var(--mute);font-weight:700;font-size:14px}
+.btn.shl{width:100%;margin-top:10px;background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:var(--mute)}
 </style>
 </body>
 </html>
