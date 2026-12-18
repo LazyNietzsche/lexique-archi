@@ -760,7 +760,7 @@ function dayPlan(){const t0=dayStart(),R=settings.run,LD=settings.lastDay;
   const d=settings.day,tids=dayTids(d);let n=0;for(const t of tids){const r=refOf(t),p=r&&pOf(r);if(!p||!p.seen)n++}
   const own=new Set(tids.map(refOf).filter(Boolean).map(x=>x.pid));return{d,n,nd:0,rp:revPool(own).length,rd:0}}
 function nextPhase(){const o=rv.o,now=Date.now();let q=[];
-  if(o.phase==='new'){o.phase='test';o.rq=[];const tids=o.newTids||PROG.terms.filter(t=>t.d===o.day).map(t=>t.id);o.newTids=tids;q=tids.map(refOf).filter(x=>x&&(p=>p&&p.seen)(pOf(x)))}
+  if(o.phase==='new'){o.phase='test';o.rq=[];const tids=o.newTids||PROG.terms.filter(t=>t.d===o.day).map(t=>t.id);o.newTids=tids;q=tids.map(refOf).filter(x=>x&&pOf(x))}
   else if(o.phase==='test'){o.phase='rev';o.rq=[];const own=new Set((o.newTids||[]).map(refOf).filter(Boolean).map(x=>x.pid).concat(o.allIds.map(x=>x.pid)));
     q=revPool(own).map(x=>({cid:x.c.id,pid:x.p.id,tid:x.p.termId}));o.revTids=[...new Set(q.map(x=>x.tid||x.pid))];o.revT0=now;o.revBox={};for(const x of q){const p=pOf(x);if(p&&x.tid)o.revBox[x.tid]=p.box||0}}
   else{endDay();return}
@@ -786,7 +786,7 @@ function progMigrate(){if(!PROG||!cardsReady||!PROG.order||settings.progV===PROG
   let d=PROG.days.length;for(const x of PROG.days){if(PROG.terms.some(t=>t.d===x.d&&!done.has(t.id))){d=x.d;break}}
   settings.day=d;settings.progV=PROG.order;saveSettings();if(!first)toast('Programme réorganisé par fréquence : tes mots déjà appris sont conservés, reprise au jour '+d);
   if(!$('#vHome').hidden)renderHome();else if(!$('#vProg').hidden)openProg(settings.day)}
-fetch('program.json').then(r=>r.json()).then(j=>{PROG0=JSON.stringify(j);PROG=j;applyPin();progMigrate();migr2();migr3();migrFix1();const r=readResume();
+fetch('program.json').then(r=>r.json()).then(j=>{PROG0=JSON.stringify(j);PROG=j;applyPin();progMigrate();migr2();migr3();migrFix1();migrFix2();termDedupe();const r=readResume();
   if(r&&r.v==='day'&&r.ws){let n=0;const iv=setInterval(()=>{n++;const R=settings.run;
     const ok=R&&R.d===r.d&&R.q&&R.q.length&&R.q.every(x=>pOf(x));
     if(ok&&$('#ie').hidden&&$('#nm').hidden&&$('#vHome').hidden===false){clearInterval(iv);learnDay(r.d);const tm=PROG.terms.find(x=>x.id===r.tid);if(tm&&rv){ret={v:'rev',tid:tm.id};store.set('ret',JSON.stringify(ret));openWeb(tm)}}
@@ -1195,10 +1195,27 @@ function hitShape(s,p,tol){
   const e=ellAttrs(c,s.a);return((p[0]-e.cx)/e.rx)**2+((p[1]-e.cy)/e.ry)**2<=1;
 }
 function hit(n){const c=ie.c,p=U(c,n),tol=16*upx(),s=selP();if(s&&hitShape(s,p,tol))return s;for(let i=c.points.length-1;i>=0;i--){const x=c.points[i];if(!x.hidden&&hitShape(x,p,tol))return x}return null}
+function termKeep(tid){const keep={};for(const oc of Object.values(cards))if(oc.kind==='text'){const op=(oc.points||[]).find(q=>q.termId===tid);if(op)for(const k of ['box','due','seen','ex','lapse','su','streak','miss','seenAt','revAt'])if(op[k]!==undefined&&keep[k]===undefined)keep[k]=op[k]}return keep}
+function dropTextCards(tid,into){for(const oc of Object.values(cards))if(oc.kind==='text'&&oc!==into&&(oc.points||[]).some(q=>q.termId===tid)){const op=oc.points.find(q=>q.termId===tid);
+    if(into)for(const p of into.points)if(p.termId===tid)for(const k of ['box','due','seen','ex','lapse','su','streak','miss','seenAt','revAt'])if(op[k]!==undefined&&(p[k]===undefined||(k==='seen'&&!p[k])||(k==='box'&&(p.box||0)<op.box)))p[k]=op[k];
+    oc.points=oc.points.filter(q=>q.termId!==tid);if(oc.points.length){persist(oc)}else{delete cards[oc.id];localDel(oc.id);if(col)col.doc(oc.id).delete().catch(()=>{})}}}
+// à la fermeture : si l'image porte le mot attendu, on retire la carte texte ; sinon on relie la zone sans nom au mot
+function finishPend(c){const t=pendOf(c);if(!t)return;
+  if(!c.points.some(p=>p.termId===t.id)){const un=c.points.filter(p=>!named(p)&&p.kind!=='qa');if(un.length){const col0=un[0].color,base=Object.assign(mkTermPoint(t,'whole'),termKeep(t.id));for(const p of un)if(p.color===col0){for(const k of ['termId','en','enS','fr','frS','def','src','tags'])p[k]=k==='tags'?[...base.tags]:base[k];for(const k of ['box','due','seen','ex','lapse','su','streak','miss','seenAt','revAt'])if(base[k]!==undefined)p[k]=base[k]}}}
+  if(c.points.some(p=>p.termId===t.id))dropTextCards(t.id,c);delete c.pend}
+// contrôle au démarrage : un mot ne doit jamais être à la fois sur une image et sur une carte texte
+function termDedupe(){if(!PROG||!cardsReady)return;const onImg={};for(const c of Object.values(cards))if(c.kind!=='text'&&imgSrc(c))for(const p of c.points||[])if(p.termId&&!onImg[p.termId])onImg[p.termId]=c;
+  for(const [tid,c] of Object.entries(onImg))if(Object.values(cards).some(oc=>oc.kind==='text'&&(oc.points||[]).some(q=>q.termId===tid))){dropTextCards(tid,c);persist(c)}
+  for(const c of Object.values(cards))if(c.pend&&c.points&&c.points.some(p=>p.termId===c.pend)){delete c.pend;persist(c)}}
+// réparation : l'image « rue » du 18/12 avait perdu son mot
+function migrFix2(){if(!PROG||!cardsReady||settings.fix2)return;const c=cards['cmxsao12rfsqc4'],t=PROG.terms.find(x=>x.id==='pdmXIII-021');
+  if(c&&t&&!termCard2Img(t.id)&&c.points.length&&c.points.every(p=>!named(p))){const base=Object.assign(mkTermPoint(t,'whole'),termKeep(t.id));for(const p of c.points){for(const k of ['termId','en','enS','fr','frS','def','src','tags'])p[k]=k==='tags'?[...base.tags]:base[k];for(const k of ['box','due','seen','ex','lapse','su','streak','miss','seenAt','revAt'])if(base[k]!==undefined)p[k]=base[k]}dropTextCards(t.id,c);persist(c)}
+  settings.fix2=1;saveSettings()}
+function termCard2Img(tid){return Object.values(cards).find(c=>c.kind!=='text'&&imgSrc(c)&&(c.points||[]).some(p=>p.termId===tid))}
 function pendOf(c){return c.pend&&PROG?PROG.terms.find(x=>x.id===c.pend):null}
 function newPoint(kind,geo){const color=ie.col||PAL[0];
   if(kind!=='whole'){const g=ie.c.points.find(q=>!isSolo(q)&&pcol(ie.c,q)===color);if(g){const o={id:gid('p'),kind,color,box:0,due:0};for(const k of GK)o[k]=k==='tags'?[...(g.tags||[])]:g[k];return Object.assign(o,geo)}}
-  const t=pendOf(ie.c);if(t){delete ie.c.pend;let keep={};for(const oc of Object.values(cards))if(oc.kind==='text'&&(oc.points||[]).some(q=>q.termId===t.id)){const op=oc.points.find(q=>q.termId===t.id);for(const k of ['box','due','seen','ex','lapse','su','streak','miss','seenAt','revAt'])if(op[k]!==undefined)keep[k]=op[k];delete cards[oc.id];localDel(oc.id);if(col)col.doc(oc.id).delete().catch(()=>{})}return Object.assign(mkTermPoint(t,kind),keep,{color},geo)}return Object.assign({id:gid('p'),kind,tags:[],color,q:'',en:'',enS:'',fr:'',frS:'',def:'',src:store.get('lastSrc',''),box:0,due:0},geo)}
+  const t=pendOf(ie.c);if(t&&!ie.c.points.some(q=>q.termId===t.id)){return Object.assign(mkTermPoint(t,kind),termKeep(t.id),{color},geo)}return Object.assign({id:gid('p'),kind,tags:[],color,q:'',en:'',enS:'',fr:'',frS:'',def:'',src:store.get('lastSrc',''),box:0,due:0},geo)}
 function closePoly(){pushHist();ie.c.points.push(newPoint('poly',{pts:ie.poly.map(q=>[+q[0].toFixed(5),+q[1].toFixed(5)])}));ie.poly=null;refresh();toast('Zone ajoutée. Dessine la suivante ou passe aux noms.')}
 const vp=$('#vp');
 vp.addEventListener('pointerdown',e=>{
@@ -1311,8 +1328,8 @@ window.addEventListener('resize',()=>{if(ie&&!$('#ie').hidden)layout()});
 function leaveIe(){if(ie.tool==='crop')commitCrop();if(ie.poly&&ie.poly.length>=3)closePoly();ie.poly=null;const c=ie.c;
   for(const [tid,old] of Object.entries(ie.snap||{}))if(!c.points.some(p=>p.termId===tid)){const w=Object.assign({},old,{id:gid('p'),kind:'whole'});delete w.pts;delete w.a;delete w.parent;c.points.push(w)}
   if(!c.points.some(p=>p.kind!=='whole')){if(!c.points.length)c.points.push(newPoint('whole',{}))}
-  else c.points=c.points.filter(p=>p.kind!=='whole'||named(p));
-  persist(c)}
+  else c.points=c.points.filter(p=>p.kind!=='whole'||named(p)||(c.pend&&!c.points.some(q=>q.termId===c.pend)));
+  finishPend(c);persist(c)}
 
 /* ---------- fenêtre des noms ---------- */
 const FIELDS=[['q','Question','Qu’est-ce que c’est ?'],['en','Anglais'],['enS','Synonymes anglais acceptés','séparés par des virgules'],['fr','Français'],['frS','Synonymes français acceptés','séparés par des virgules'],['def','Définition'],['src','Source','ex. Farlex Architecture Dictionary']];
@@ -2170,7 +2187,7 @@ renderHome();
     for(const id in lib)if(!nl[id]&&!snap.metadata.fromCache&&Date.now()-(lib[id].created||0)<60000)nl[id]=lib[id];lib=nl;if(!$('#ws').hidden)renderLib();$('#libBtn').textContent='Photothèque'+(Object.keys(lib).length?' ('+Object.keys(lib).length+')':'');
     if(cur&&next[cur.id])next[cur.id]=cur;
     cards=next;
-    applyPin();if(!snap.metadata.fromCache){const first=!cardsReady;cardsReady=1;progMigrate();migr2();migr3();migrFix1();if(first){flushOutbox();setTimeout(cacheImgs,1500)}}
+    applyPin();if(!snap.metadata.fromCache){const first=!cardsReady;cardsReady=1;progMigrate();migr2();migr3();migrFix1();migrFix2();termDedupe();if(first){flushOutbox();setTimeout(cacheImgs,1500)}}
     if(!$('#vHome').hidden&&$('#ie').hidden&&$('#nm').hidden)renderHome();
   },()=>{clearTimeout(timer);sync('Données inaccessibles pour l’instant')});
 })();
