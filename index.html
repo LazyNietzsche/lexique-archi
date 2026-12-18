@@ -1625,7 +1625,10 @@ let pathJIO=null;
 function centerToday(sm){const n=$('#hPath .pn.cur')||$('#hPath .pn.lock');if(!n||$('#vHome').hidden)return;const hh=$('#hHead'),top=hh?hh.offsetHeight:0,bot=innerHeight-90;let y=parseFloat(n.style.top)||0;for(let e=$('#hPath');e;e=e.offsetParent)y+=e.offsetTop;window.scrollTo({top:Math.max(0,y-(top+bot)/2),behavior:sm?'smooth':'auto'})}
 function pathHL(){const n=$('#hPath .pn.cur');if(!n)return;n.classList.remove('hl');void n.offsetWidth;n.classList.add('hl')}
 window.centerToday=centerToday;window.pathHL=pathHL;
-function pathJumpWatch(){const n=$('#hPath .pn.cur')||$('#hPath .pn.lock'),b=$('#pJump');if(!b)return;if(pathJIO)pathJIO.disconnect();if(!n){b.hidden=true;return}
+function curHalo(){const n=$('#hPath .pn.cur');let h=$('#curHalo');if(!n){if(h)h.remove();return}
+  if(!h){h=document.createElement('div');h.id='curHalo';h.innerHTML='<i></i><i></i>'}
+  if(h.nextSibling!==n)n.parentNode.insertBefore(h,n);if(h.style.left!==n.style.left)h.style.left=n.style.left;if(h.style.top!==n.style.top)h.style.top=n.style.top}
+function pathJumpWatch(){curHalo();const n=$('#hPath .pn.cur')||$('#hPath .pn.lock'),b=$('#pJump');if(!b)return;if(pathJIO)pathJIO.disconnect();if(!n){b.hidden=true;return}
   b.textContent='Jour '+settings.day;pathJIO=new IntersectionObserver(es=>{for(const e of es){const vis=e.isIntersecting,home=!$('#vHome').hidden;b.hidden=vis||!home;b.classList.toggle('up',e.boundingClientRect.top<0)}});pathJIO.observe(n)}
 function pathNodeState(x,cur){const st=dayState(x.d);let k=st.done?'done':x.d===cur?'cur':st.seen?'part':x.d<cur?'miss':'lock';return{k,st}}
 function renderPath(){const el=$('#hPath');if(!el||!PROG||!PROG.days.length)return;const w=el.parentElement,W=Math.round(w.clientWidth||Math.min(innerWidth-32,560));if(W<200)return;
@@ -2868,9 +2871,11 @@ body.onhome .top{display:none}
 @media(max-width:560px){#vHome .hhead{margin:0 calc(-1 * max(4vw,14px));padding-left:max(4vw,14px);padding-right:max(4vw,14px)}
   #vHome .pwrap{margin-left:calc(-1 * max(4vw,14px))!important;margin-right:calc(-1 * max(4vw,14px))!important;border-radius:0!important;border-left:0!important;border-right:0!important}}
 /* pastille du jour mise en valeur */
-#hPath .pn.cur:after{content:"";position:absolute;inset:-26px -26px -32px;border-radius:50%;border:3px solid rgba(214,140,255,.85);animation:curPulse 1.9s ease-out infinite;pointer-events:none}
-@keyframes curPulse{0%{transform:scale(.72);opacity:1}100%{transform:scale(1.35);opacity:0}}
-#hPath .pn.cur{filter:drop-shadow(0 0 16px rgba(191,90,242,.75))}
+#curHalo{position:absolute;width:0;height:0;pointer-events:none}
+#curHalo i{position:absolute;left:-50px;top:-50px;width:100px;height:100px;border-radius:50%;border:3px solid rgba(214,140,255,.9);opacity:0;transform:scale(.7);animation:curRing 2s cubic-bezier(.3,.55,.45,1) infinite;will-change:transform,opacity;backface-visibility:hidden}
+#curHalo i:nth-child(2){animation-delay:-1s}
+@keyframes curRing{0%{transform:scale(.7);opacity:.95}100%{transform:scale(1.55);opacity:0}}
+#hPath .pn.cur{box-shadow:0 6px 0 var(--vBD),0 0 26px rgba(191,90,242,.55)}
 #hPath .pn.cur.hl{animation:curHL .9s cubic-bezier(.3,1.6,.5,1)}
 @keyframes curHL{0%{transform:translate(-50%,-50%) scale(.6)}55%{transform:translate(-50%,-50%) scale(1.22)}100%{transform:translate(-50%,-50%) scale(1)}}
 #hPath .ptag{font-size:15px!important;padding:6px 12px!important}
