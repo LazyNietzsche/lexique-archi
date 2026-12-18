@@ -1,4 +1,4 @@
-const V='lexique-v35',FILES=['./','index.html','program.json','situations.json','manifest.json','icon-192.png','icon-512.png','nuages/c0.webp','nuages/c1.webp','nuages/c2.webp','nuages/c3.webp','nuages/c4.webp','nuages/c5.webp'];
+const V='lexique-v36',FILES=['./','index.html','program.json','situations.json','manifest.json','icon-192.png','icon-512.png','nuages/c0.webp','nuages/c1.webp','nuages/c2.webp','nuages/c3.webp','nuages/c4.webp','nuages/c5.webp'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;

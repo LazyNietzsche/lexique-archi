@@ -575,16 +575,25 @@ function migr3(){if(!PROG0||!cardsReady||settings.migr3)return;
   for(const d of days){const ids=P.terms.filter(t=>t.d===d&&!used.has(t.id)).map(t=>t.id);ids.forEach(x=>used.add(x));const th=(P.days.find(x=>x.d===d)||{}).theme||'';if(ids.length)pins.push({theme:th,ids})}
   settings.pin=pins;settings.migr3=1;PROG=P;applyPin();settings.day=firstOpenDay();saveSettings();secIcon=null;
   if(!$('#vHome').hidden)renderHome();else if(!$('#vProg').hidden)openProg(settings.day)}
-function applyPin(){if(!PROG||PROG._pin||!settings.pin||!settings.pin.length)return;
+function applyPin(){if(!PROG)return;const key=settings.plan||'pin';if(PROG._pin&&PROG._pinKey===key)return;
+  if(PROG._pin){if(!PROG0)return;PROG=JSON.parse(PROG0)}
+  const G=settings.plan&&PROG[settings.plan]?PROG[settings.plan]:settings.pin;if(!G||!G.length)return;
   const byId={},orig={};for(const t of PROG.terms){byId[t.id]=t;(orig[t.d]=orig[t.d]||[]).push(t)}
-  const pinned=new Set(settings.pin.flatMap(g=>g.ids)),days=[],terms=[];let d=0;
-  for(const g of settings.pin){const ts=g.ids.map(id=>byId[id]).filter(Boolean);if(!ts.length)continue;d++;days.push({d,theme:String(g.theme).replace(/^Mois 1 · /,''),lvl:1,pin:1});for(const t of ts){t.d=d;terms.push(t)}}
+  const pinned=new Set(G.flatMap(g=>g.ids)),days=[],terms=[];let d=0;
+  for(const g of G){const ts=g.ids.map(id=>byId[id]).filter(Boolean);if(!ts.length)continue;d++;days.push({d,theme:String(g.theme).replace(/^Mois 1 · /,''),lvl:g.lvl||1,pin:1,known:g.known?1:0});for(const t of ts){t.d=d;terms.push(t)}}
   let buf=null;const flush=()=>{if(!buf)return;d++;days.push(Object.assign({},buf.x,{d,theme:buf.th.join(' · ')}));for(const t of buf.ts){t.d=d;terms.push(t)}buf=null};
   for(const x of PROG.days){const ts=(orig[x.d]||[]).filter(t=>!pinned.has(t.id));if(!ts.length)continue;
     if(buf&&buf.ts.length<6&&buf.ts.length+ts.length<=14){buf.ts.push(...ts);if(!buf.th.includes(x.theme))buf.th.push(x.theme);continue}
     flush();buf={x,ts:[...ts],th:[x.theme]}}
   flush();
-  PROG.days=days;PROG.terms=terms;PROG._pin=1}
+  PROG.days=days;PROG.terms=terms;PROG._pin=1;PROG._pinKey=key}
+/* nouveau programme (18/12) : jours 1-20 inchangés, « Déjà connus », puis tout par niveau et par catégorie */
+function migrPlan1(){if(!PROG0||!PROG||!cardsReady||settings.plan||settings.planErr)return;const P=JSON.parse(PROG0),plan=P.plan1;if(!plan||!PROG._pin)return;
+  for(let d=1;d<=20;d++){const a=PROG.terms.filter(t=>t.d===d).map(t=>t.id).join(),b=(plan[d-1]||{ids:[]}).ids.join();if(a!==b){settings.planErr='jour '+d;saveSettings();console.warn('plan1 non appliqué : jour',d,'différent');return}}
+  const byId={};for(const t of P.terms)byId[t.id]=t;const kn=plan.find(g=>g.known);
+  if(kn)for(const id of kn.ids){const t=byId[id];if(!t)continue;const c=termCard(id)||textCard(t),p=c&&c.points.find(q=>q.termId===id);if(p&&!p.su){markSu(p);persist(c)}}
+  settings.plan='plan1';applyPin();settings.day=firstOpenDay();saveSettings();secIcon=null;
+  if(!$('#vHome').hidden)renderHome();else if(!$('#vProg').hidden)openProg(settings.day)}
 let rvFam='Élément';
 function openRev(){renderSits('#rvSit',0);renderHard('#hHard',5,'#hHardC');const pts=allPoints(''),now=Date.now(),seen=pts.filter(x=>x.p.seen||x.p.box||x.p.kind==='qa'),due=seen.filter(x=>(x.p.due||0)<=now).length;
   const rvd=seen.filter(x=>(x.p.due||0)>now).length;
@@ -795,7 +804,7 @@ function progMigrate(){if(!PROG||!cardsReady||!PROG.order||settings.progV===PROG
   let d=PROG.days.length;for(const x of PROG.days){if(PROG.terms.some(t=>t.d===x.d&&!done.has(t.id))){d=x.d;break}}
   settings.day=d;settings.progV=PROG.order;saveSettings();if(!first)toast('Programme réorganisé par fréquence : tes mots déjà appris sont conservés, reprise au jour '+d);
   if(!$('#vHome').hidden)renderHome();else if(!$('#vProg').hidden)openProg(settings.day)}
-fetch('program.json').then(r=>r.json()).then(j=>{PROG0=JSON.stringify(j);PROG=j;applyPin();progMigrate();migr2();migr3();migrFix1();migrFix2();termDedupe();const r=readResume();
+fetch('program.json').then(r=>r.json()).then(j=>{PROG0=JSON.stringify(j);PROG=j;applyPin();progMigrate();migr2();migr3();migrFix1();migrFix2();termDedupe();migrPlan1();const r=readResume();
   if(r&&r.v==='day'&&r.ws){let n=0;const iv=setInterval(()=>{n++;const R=settings.run;
     const ok=R&&R.d===r.d&&R.q&&R.q.length&&R.q.every(x=>pOf(x));
     if(ok&&$('#ie').hidden&&$('#nm').hidden&&$('#vHome').hidden===false){clearInterval(iv);learnDay(r.d);const tm=PROG.terms.find(x=>x.id===r.tid);if(tm&&rv){ret={v:'rev',tid:tm.id};store.set('ret',JSON.stringify(ret));openWeb(tm)}}
@@ -2197,7 +2206,7 @@ renderHome();
     for(const id in lib)if(!nl[id]&&!snap.metadata.fromCache&&Date.now()-(lib[id].created||0)<60000)nl[id]=lib[id];lib=nl;if(!$('#ws').hidden)renderLib();$('#libBtn').textContent='Photothèque'+(Object.keys(lib).length?' ('+Object.keys(lib).length+')':'');
     if(cur&&next[cur.id])next[cur.id]=cur;
     cards=next;
-    applyPin();if(!snap.metadata.fromCache){const first=!cardsReady;cardsReady=1;progMigrate();migr2();migr3();migrFix1();migrFix2();termDedupe();if(first){flushOutbox();setTimeout(cacheImgs,1500)}}
+    applyPin();if(!snap.metadata.fromCache){const first=!cardsReady;cardsReady=1;progMigrate();migr2();migr3();migrFix1();migrFix2();termDedupe();migrPlan1();if(first){flushOutbox();setTimeout(cacheImgs,1500)}}
     if(!$('#vHome').hidden&&$('#ie').hidden&&$('#nm').hidden)renderHome();
   },()=>{clearTimeout(timer);sync('Données inaccessibles pour l’instant')});
 })();
